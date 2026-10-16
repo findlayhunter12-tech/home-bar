@@ -2,6 +2,11 @@
 
 The working file is always `Home Bar.html` in the folder above. Before each change the previous version is copied here as `Home Bar v{N} {date} {note}.html`, so each archived file is the final state of that version. Those archived copies stay on the owner's PC and are not in the Git repository, because versions up to v18 carry a personal starting list; from v19 the Git history holds every version.
 
+## v25, 2026-10-16: Build around a drink or bottle
+- Ideas: a Build around box above Something to use up. Typing suggests your in-stock bottles and the cocktail names; anything else is passed on as typed.
+- A cocktail name gives one faithful version made with your bottles and one creative twist on it. A bottle you have makes it the star of both drinks. Mood, style and something to use up still apply on top.
+- The last-ideas line shows what they were built around, and a backup keeps it.
+
 ## v24, 2026-10-16: Rate drinks and add comments
 - Every cocktail card, built-in or saved, has a Your rating row of five stars and a comments box when opened. Tap a star to rate; tap the same star again to clear it.
 - A closed card shows the rating, and "your comments" when there are some, under its name. My recipes show them on the source line.

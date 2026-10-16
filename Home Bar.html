@@ -68,7 +68,7 @@ a{color:var(--acc)}
 <div id="sheet"></div>
 <nav><button class="tab" data-t="stock">🍾 Bar</button><button class="tab" data-t="cocktails">🍸 Cocktails</button><button class="tab" data-t="ideas">✨ Ideas</button><button class="tab" data-t="gear">🧰 Essentials</button><button class="tab" data-t="settings">⚙️ Settings</button></nav>
 <script>
-const VERSION='v24';
+const VERSION='v25';
 // ---------- Default data ----------
 // Starting list for a new install: [in stock, not in stock] per category. Deliberately generic and
 // all "not in stock" so you tick what you own (or restore a backup). Names match the recipe keys in R.
@@ -212,7 +212,7 @@ function renameRow(i,list,after){
   setTimeout(()=>{inp.focus();inp.select()},0);
   return w;
 }
-function resetAll(){S=seed();AI.rec={};AI.ideas=null;AI.notes={};AI.gear={};store('homebar_ai',AI);mood='Anything';style='Any';extra='';open=null;openS=null;det=null;gdet=null;save()}
+function resetAll(){S=seed();AI.rec={};AI.ideas=null;AI.notes={};AI.gear={};store('homebar_ai',AI);mood='Anything';style='Any';extra='';base='';open=null;openS=null;det=null;gdet=null;save()}
 function applyTheme(){const r=document.documentElement;if(P.theme==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',P.theme)}
 function restoreDefaults(){let n=0;for(const c in DEF)[0,1].forEach(k=>DEF[c][k].forEach(nm=>{if(!S.items.some(i=>i.n===nm)){S.items.push({n:nm,c,s:0,af:afOf(nm)});n++}}));
   for(const c in GEAR)GEAR[c].forEach(([nm,w])=>{if(!S.gear.some(g=>g.n===nm)){S.gear.push({n:nm,c,w,s:0});n++}});save();return n}
@@ -310,7 +310,7 @@ async function ask(prompt,out,done,btn){
   finally{if(btn)btn.disabled=false}
 }
 // ---------- Helpers ----------
-let tab='stock',filter='all',edit=false,open=null,confirmReset=false,mood=(AI.ideas&&AI.ideas.mood)||'Anything',style=(AI.ideas&&AI.ideas.style)||'Any',extra=(AI.ideas&&AI.ideas.extra)||'',q='',rev=null,scanMsg='',det=null,openS=null,delS=null,bkMsg='';
+let tab='stock',filter='all',edit=false,open=null,confirmReset=false,mood=(AI.ideas&&AI.ideas.mood)||'Anything',style=(AI.ideas&&AI.ideas.style)||'Any',extra=(AI.ideas&&AI.ideas.extra)||'',base=(AI.ideas&&AI.ideas.base)||'',q='',rev=null,scanMsg='',det=null,openS=null,delS=null,bkMsg='';
 const $=s=>document.querySelector(s);
 function h(t,a,...k){const e=document.createElement(t);for(const x in a||{}){if(a[x]==null)continue;if(x==='c')e.className=a[x];else if(x.slice(0,2)==='on')e.addEventListener(x.slice(2),a[x]);else e.setAttribute(x,a[x])}k.flat().forEach(c=>{if(c)e.append(c)});return e}
 const cats=()=>[...new Set([...Object.keys(DEF),...S.items.map(i=>i.c)])];
@@ -764,21 +764,29 @@ function ideas(){
   const note=h('span',{c:'sum'}),say=t=>{note.textContent=t};
   // Free-text ingredient to build around (anything, not just bar stock)
   const xi=h('input',{placeholder:'Use up something odd, e.g. a jar of lychees, fresh basil',style:'width:100%','aria-label':'Extra ingredient',oninput:e=>{extra=e.target.value}});xi.value=extra;
+  // A drink to riff on or a bottle to star; typing suggests in-stock bottles and cocktail names, anything else is passed on as typed
+  const bi=h('input',{placeholder:'A drink or bottle, e.g. Negroni, your gin',style:'width:100%','aria-label':'Build around',list:'baseOpts',oninput:e=>{base=e.target.value}});bi.value=base;
+  const bo=h('datalist',{id:'baseOpts'},...[...new Set([...S.items.filter(i=>i.s).map(i=>i.n),...allRecipes().map(r=>r.name)])].map(v=>h('option',{value:v})));
   const go=h('button',{c:'btn',onclick:()=>{
     const s=stocked();if(!s.length){out.textContent='Mark some items as in stock first.';return}
     const x=extra.trim(),st=style!=='Any'?' Style: '+style+', meaning '+STYLES[style]+'. Both drinks must fit that style.':'';
+    const b=base.trim(),bd=b&&allRecipes().find(r=>norm(r.name)===norm(b)),bb=b&&!bd&&S.items.find(i=>i.s&&norm(i.n)===norm(b));
     const p='I have a home bar with these in stock: '+s.join(', ')+'. Assume ice and water.'+kitLine(false)
+      +(bd?' Build both drinks around the '+bd.name+': keep its structure and character, one a faithful version made with my bottles and one a creative twist on it. Say in one line how each relates to the '+bd.name+'.'
+        :bb?' Build both drinks around my '+afName(bb)+': make it the star of each drink, not a minor part.'
+        :b?' Build both drinks around "'+b+'", which may be a drink to riff on or an ingredient to feature.':'')
       +(x?' I also have this on hand and want to use it: "'+x+'". Both suggestions must feature it. If it is not a usual cocktail ingredient, improvise sensibly: say how to prepare it (muddle, infuse, syrup, garnish, rinse) and which of my bottles it suits best, and pick drinks that genuinely work rather than forcing it in.':'')
-      +' Suggest exactly 2 cocktails I can make right now, one classic and one creative riff. Mood: '+mood+'.'+st
+      +' Suggest exactly 2 cocktails I can make right now'+(bd?'':', one classic and one creative riff')+'. Mood: '+mood+'.'+st
       +' Lay out each one exactly like this: the drink name on its own line, then "Ingredients:" with one ingredient per line and all liquids measured in ml (never oz), then "Method:" as 2 to 4 short numbered steps ending with the glass and garnish. Leave a blank line between the two drinks.'
       +(x?'':' Finish with one line naming the single bottle'+(S.gear.some(g=>g.s)?', or one piece of kit I do not have,':'')+' that would unlock the most new drinks.')+' Plain text, no markdown, no asterisks.';
-    ask(p,out,t=>{AI.ideas={text:t,mood,style,extra:x,t:Date.now()};store('homebar_ai',AI);render()},go)}},'Surprise me');
-  xi.addEventListener('keydown',e=>{if(e.key==='Enter')go.click()});
+    ask(p,out,t=>{AI.ideas={text:t,mood,style,extra:x,base:b,t:Date.now()};store('homebar_ai',AI);render()},go)}},'Surprise me');
+  [xi,bi].forEach(e=>e.addEventListener('keydown',k=>{if(k.key==='Enter')go.click()}));
   const row=h('div',{c:'row2'},go);
+  if(base.trim())row.append(h('button',{c:'chip',onclick:()=>{base='';render()}},'Clear drink or bottle'));
   if(extra.trim())row.append(h('button',{c:'chip',onclick:()=>{extra='';render()}},'Clear ingredient'));
-  w.append(h('h3',{},'Mood'),bar,h('h3',{},'Style'),bar2,h('h3',{},'Something to use up'),xi,row);
+  w.append(h('h3',{},'Mood'),bar,h('h3',{},'Style'),bar2,h('h3',{},'Build around'),bi,bo,h('h3',{},'Something to use up'),xi,row);
   if(AI.ideas){row.append(...outChips(()=>AI.ideas.text,'Cocktail ideas',say),note);
-    w.append(h('div',{c:'sum'},'Last ideas · '+AI.ideas.mood+(AI.ideas.style&&AI.ideas.style!=='Any'?' · '+AI.ideas.style:'')+(AI.ideas.extra?' · using: '+AI.ideas.extra:'')+' · '+new Date(AI.ideas.t).toLocaleDateString()))}
+    w.append(h('div',{c:'sum'},'Last ideas · '+AI.ideas.mood+(AI.ideas.style&&AI.ideas.style!=='Any'?' · '+AI.ideas.style:'')+(AI.ideas.base?' · around: '+AI.ideas.base:'')+(AI.ideas.extra?' · using: '+AI.ideas.extra:'')+' · '+new Date(AI.ideas.t).toLocaleDateString()))}
   w.append(out);
   if(AI.ideas){
     const parts=splitIdeas(AI.ideas.text),sv=h('div',{c:'row2'});
@@ -870,8 +878,8 @@ function settings(){
       AI.rec=Object.fromEntries(Object.entries(obj(a.rec)).filter(([k,v])=>typeof v==='string'));
       const nmap=o=>Object.fromEntries(Object.entries(obj(o)).filter(([k,v])=>v&&typeof v.text==='string').map(([k,v])=>[k,{text:v.text,t:+v.t||Date.now()}]));
       AI.notes=nmap(a.notes);AI.gear=nmap(a.gear);
-      const id=obj(a.ideas);AI.ideas=typeof id.text==='string'?{text:id.text,mood:str(id.mood)||'Anything',style:str(id.style)||'Any',extra:str(id.extra)||'',t:+id.t||Date.now()}:null;
-      if(AI.ideas){mood=AI.ideas.mood;style=AI.ideas.style;extra=AI.ideas.extra}
+      const id=obj(a.ideas);AI.ideas=typeof id.text==='string'?{text:id.text,mood:str(id.mood)||'Anything',style:str(id.style)||'Any',extra:str(id.extra)||'',base:str(id.base)||'',t:+id.t||Date.now()}:null;
+      if(AI.ideas){mood=AI.ideas.mood;style=AI.ideas.style;extra=AI.ideas.extra;base=AI.ideas.base}
       store('homebar_ai',AI);
       const n=Object.keys(AI.notes).length,r=Object.keys(AI.rec).length,k=Object.keys(AI.gear).length;more=', '+n+' tasting note'+(n===1?'':'s')+(k?', '+k+' kit tip'+(k===1?'':'s'):'')+' and '+r+' cached recipe'+(r===1?'':'s')}
     if(d.prefs){const p=obj(d.prefs);if(['auto','light','dark'].includes(p.theme))P.theme=p.theme;P.col=obj(p.col);applyTheme()}

@@ -8,7 +8,7 @@ A small web app for keeping track of a home bar: what bottles you have, what you
 - **Add from photo.** Take a picture of a shelf and Gemini lists the bottles it can read. You review them before anything is saved.
 - **Cocktails.** 50 essential cocktails, from the Old Fashioned to tiki and modern classics, plus a few easy extras, sorted into what you can make now, what is one ingredient away, and what is further off. Also a running-low shopping list, "Buy next" suggestions for the bottle that unlocks the most drinks, and your saved recipes. Rate any drink out of five stars and add your own comments to it.
 - **How to make.** Gemini writes a recipe for the exact bottles you have, in ml, with a method that suits your bar kit.
-- **Ideas.** "Surprise me" suggests two drinks from your stock, steered by mood (Refreshing, Strong, Sour...) and style (Long, Short, Fizzy...). It can work in something odd you want to use up. Keep the ones you like.
+- **Ideas.** "Surprise me" suggests two drinks from your stock, steered by mood (Refreshing, Strong, Sour...) and style (Long, Short, Fizzy...). It can build both around a drink you like or a bottle you have, and work in something odd you want to use up. Keep the ones you like.
 - **Essentials.** A checklist of equipment and glassware with what each is for, plus Gemini tips on using it. How to make and Surprise me use this list, so they suggest workarounds for tools you do not have.
 - **Settings.** Light and dark themes, your Gemini key, and a full backup to a file that you can restore on any device.
 
