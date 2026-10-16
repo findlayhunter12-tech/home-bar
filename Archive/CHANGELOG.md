@@ -2,6 +2,12 @@
 
 The working file is always `Home Bar.html` in the folder above. Before each change the previous version is copied here as `Home Bar v{N} {date} {note}.html`, so each archived file is the final state of that version. Those archived copies stay on the owner's PC and are not in the Git repository, because versions up to v18 carry a personal starting list; from v19 the Git history holds every version.
 
+## v24, 2026-10-16: Rate drinks and add comments
+- Every cocktail card, built-in or saved, has a Your rating row of five stars and a comments box when opened. Tap a star to rate; tap the same star again to clear it.
+- A closed card shows the rating, and "your comments" when there are some, under its name. My recipes show them on the source line.
+- Ratings and comments go into backups and come back on restore. Older backups restore as before, with no ratings. Reset everything clears them.
+- Built-in recipes are rated by name, so a recipe renamed in a later version would lose its rating.
+
 ## v23, 2026-10-09: Easy extras, Champagne flute, two Amaretto Sours
 - The six recipes dropped in v22 are back as easy extras: Cuba Libre, Screwdriver, White Russian, Black Russian, Tequila Sunrise and Pimm's Cup. 57 recipes in all.
 - Amaretto Sour checked online. The 1974 original is amaretto, lemon and sugar; the version on the essentials list (amaretto, cask-proof bourbon, lemon, rich syrup, egg white) is Jeffrey Morgenthaler's from 2012. "Amaretto Sour" is now the original and "Amaretto Sour (Morgenthaler)" the bourbon and egg white one.

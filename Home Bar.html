@@ -35,6 +35,7 @@ a.chip{display:inline-block;text-decoration:none;color:var(--fg)}
 .tg i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
 .tg.on{background:var(--ok)}.tg.on i{left:23px}
 .del{border:0;background:none;color:var(--no);font-size:18px;padding:4px 8px}
+.star{border:0;background:none;font-size:30px;line-height:1;padding:2px 4px;color:var(--line);cursor:pointer}.star.on{color:var(--acc)}
 .ing{padding:3px 0;font-size:15px}.y{color:var(--ok)}.n{color:var(--no)}
 .out{white-space:pre-wrap;font-size:15px;margin-top:10px}
 .badge{font-size:12px;border-radius:8px;padding:2px 8px;background:var(--line);color:var(--fg)}
@@ -67,7 +68,7 @@ a{color:var(--acc)}
 <div id="sheet"></div>
 <nav><button class="tab" data-t="stock">🍾 Bar</button><button class="tab" data-t="cocktails">🍸 Cocktails</button><button class="tab" data-t="ideas">✨ Ideas</button><button class="tab" data-t="gear">🧰 Essentials</button><button class="tab" data-t="settings">⚙️ Settings</button></nav>
 <script>
-const VERSION='v23';
+const VERSION='v24';
 // ---------- Default data ----------
 // Starting list for a new install: [in stock, not in stock] per category. Deliberately generic and
 // all "not in stock" so you tick what you own (or restore a backup). Names match the recipe keys in R.
@@ -181,11 +182,12 @@ function migrateAF(){let n=0;S.items.forEach(i=>{if(!NACAT.test(i.c))return;if(!
 const NEWGEAR=['Champagne flute'];
 function migrateGear(){S.gk=S.gk||[];let n=0;NEWGEAR.forEach(nm=>{if(S.gk.includes(nm))return;S.gk.push(nm);n++;
   if(S.gear.some(g=>g.n===nm))return;for(const c in GEAR){const e=GEAR[c].find(x=>x[0]===nm);if(e)S.gear.push({n:nm,c,w:e[1],s:0})}});return n}
-function seed(){const items=[];for(const c in DEF){DEF[c][0].forEach(n=>items.push({n,c,s:1,af:afOf(n)}));DEF[c][1].forEach(n=>items.push({n,c,s:0,af:afOf(n)}))}return{items,gear:seedGear(),saved:[]}}
+function seed(){const items=[];for(const c in DEF){DEF[c][0].forEach(n=>items.push({n,c,s:1,af:afOf(n)}));DEF[c][1].forEach(n=>items.push({n,c,s:0,af:afOf(n)}))}return{items,gear:seedGear(),saved:[],rt:{}}}
 let S=null;try{S=JSON.parse(localStorage.getItem('homebar2'))}catch(e){}
 if(!S||!Array.isArray(S.items))S=seed();
 if(!Array.isArray(S.gear))S.gear=seedGear();
-if(!Array.isArray(S.saved))S.saved=[];   // recipes kept from "Surprise me" and "How to make": {id,name,text,src,extra?,t}
+if(!Array.isArray(S.saved))S.saved=[];   // recipes kept from "Surprise me" and "How to make": {id,name,text,src,extra?,t,st?,note?}
+if(!S.rt||typeof S.rt!=='object')S.rt={};   // your rating (st, 1 to 5) and comments (note) on built-in recipes, by name
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const P=load('homebar_prefs',{col:{},theme:'auto',lastBk:0,chg:0,bkLater:0});   // collapsed categories, appearance, backup tracking
 function save(){S.t=Date.now();store('homebar2',S);P.chg=(P.chg||0)+1;store('homebar_prefs',P)}   // chg counts saves since the last backup
@@ -425,7 +427,7 @@ function bkDone(){P.lastBk=Date.now();P.chg=0;P.bkLater=0;store('homebar_prefs',
 // Export: share sheet where the browser supports sharing files (Android at a file:// or https address: send straight to OneDrive),
 // otherwise a plain download (incl. content:// pages opened from a file manager, which are not secure contexts). Never includes the key.
 async function exportBackup(say){
-  const data=JSON.stringify({app:'Home Bar',v:VERSION,t:Date.now(),items:S.items,gear:S.gear,saved:S.saved,ai:AI,prefs:P},null,1),name='home-bar-backup-'+new Date().toISOString().slice(0,10)+'.json';
+  const data=JSON.stringify({app:'Home Bar',v:VERSION,t:Date.now(),items:S.items,gear:S.gear,saved:S.saved,rt:S.rt,ai:AI,prefs:P},null,1),name='home-bar-backup-'+new Date().toISOString().slice(0,10)+'.json';
   try{if(navigator.share&&navigator.canShare&&typeof File==='function'){const f=new File([data],name,{type:'application/json'});
     if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Home Bar backup'});bkDone();say('Backup shared.');return}}}
   catch(e){if(e&&e.name==='AbortError'){say('Share cancelled.');return}}
@@ -668,15 +670,28 @@ function gdetail(){
 }
 function drawSheet(){const on=det||gdet;$('#sheet').replaceChildren(...(on?[h('div',{c:'veil',onclick:closeDet}),det?detail():gdetail()]:[]));document.body.style.overflow=on?'hidden':''}
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const m=$('#manual');if(m){m.remove();return}if(det||gdet)closeDet()});
+// ---------- Your rating and comments ----------
+// A saved recipe carries st/note itself (deleting it takes them along); a built-in one keeps them in S.rt by name.
+const rateOf=r=>r.saved||S.rt[r.name]||{};
+const stars=o=>o.st?'★'.repeat(o.st)+'☆'.repeat(5-o.st):'';
+const rateLine=o=>[stars(o),o.note?'your comments':''].filter(Boolean).join(' · ');
+function rateBox(o,keep){   // keep() stores o, or drops it once both are empty
+  const set=n=>{if(o.st===n)delete o.st;else o.st=n;keep();render()};   // tapping the current star clears the rating
+  const ta=h('textarea',{rows:'2',placeholder:'Your comments, e.g. better with a bit less syrup'});ta.value=o.note||'';
+  ta.oninput=()=>{if(ta.value.trim())o.note=ta.value;else delete o.note;keep()};
+  return [h('h3',{},'Your rating'),h('div',{c:'row2',role:'group','aria-label':'Your rating',style:'gap:0;margin:0'},
+    ...[1,2,3,4,5].map(n=>h('button',{c:'star'+(o.st>=n?' on':''),'aria-label':n+' star'+(n>1?'s':''),'aria-pressed':String(o.st===n),onclick:()=>set(n)},'★'))),ta];
+}
+const rateBuiltin=r=>{const o=rateOf(r);return rateBox(o,()=>{if(o.st||o.note)S.rt[r.name]=o;else delete S.rt[r.name];save()})};
 // ---------- Cocktails tab ----------
 function card(r,miss){
-  const key=r.saved?'s:'+r.saved.id:r.name,o=open===key,c=h('div',{c:'card'});
+  const key=r.saved?'s:'+r.saved.id:r.name,o=open===key,c=h('div',{c:'card'}),rl=rateLine(rateOf(r));
   c.append(h('div',{c:'ct',onclick:()=>{open=o?null:key;render()}},
     h('div',{c:'ctr'},h('b',{},(r.saved?'★ ':'')+r.name),h('span',{c:miss.length?'mut':'y'},miss.length?'Need '+miss.length:'Ready ✓')),
-    miss.length?h('div',{c:'need'},miss.map(a=>label(a[0])).join(', ')):null));
+    miss.length||rl?h('div',{c:'need'},[miss.map(a=>label(a[0])).join(', '),rl].filter(Boolean).join(' · ')):null));
   if(o&&r.saved){   // a saved recipe: show its own text instead of asking Gemini again
     const x=r.saved,note=h('span',{c:'sum'}),say=t=>{note.textContent=t};
-    c.append(...ingLines(r.ing),h('div',{c:'out'},x.text),h('div',{c:'row2'},...outChips(()=>x.text,x.name,say),h('button',{c:'chip',onclick:()=>jumpSaved(x)},'Open in My recipes'),note));
+    c.append(...ingLines(r.ing),h('div',{c:'out'},x.text),h('div',{c:'row2'},...outChips(()=>x.text,x.name,say),h('button',{c:'chip',onclick:()=>jumpSaved(x)},'Open in My recipes'),note),...rateBox(x,save));
     return c;
   }
   if(o){
@@ -689,7 +704,7 @@ function card(r,miss){
     const hb=h('button',{c:'btn',onclick:()=>ask(p,out,t=>{AI.rec[r.name]=t;store('homebar_ai',AI);render()},hb)},AI.rec[r.name]?'Ask again':'How to make');
     const row=h('div',{c:'row2'},hb);
     if(AI.rec[r.name])row.append(saveChip(r.name,AI.rec[r.name],'recipe'),...outChips(()=>r.name+'\n\n'+AI.rec[r.name],r.name,say),note);
-    c.append(row,out);
+    c.append(row,out,...rateBuiltin(r));
   }
   return c;
 }
@@ -697,7 +712,7 @@ function savedCard(x){
   const o=openS===x.id,c=h('div',{c:'card'});
   c.append(h('div',{c:'ct',onclick:()=>{openS=o?null:x.id;delS=null;render()}},
     h('div',{c:'ctr'},h('b',{},x.name),inMake(x)?(m=>h('span',{c:m.length?'mut':'y'},m.length?'Need '+m.length:'Ready ✓'))(x.ing.filter(a=>!have(a))):h('span',{c:'mut'},o?'▾':'›')),
-    h('div',{c:'need'},(x.src==='recipe'?'From How to make':'From Surprise me')+(x.extra?' · using '+x.extra:'')+' · '+new Date(x.t).toLocaleDateString()+(inMake(x)?' · in Make now':''))));
+    h('div',{c:'need'},(x.src==='recipe'?'From How to make':'From Surprise me')+(x.extra?' · using '+x.extra:'')+' · '+new Date(x.t).toLocaleDateString()+(inMake(x)?' · in Make now':'')+(rateLine(x)?' · '+rateLine(x):''))));
   if(o){
     const note=h('span',{c:'sum'}),say=t=>{note.textContent=t},busy=strBusy===x.id;
     if(inMake(x))c.append(...ingLines(x.ing));
@@ -707,6 +722,7 @@ function savedCard(x){
       h('button',{c:'chip warn',onclick:()=>{if(delS!==x.id){delS=x.id;render();return}S.saved=S.saved.filter(y=>y!==x);delS=null;save();render()}},delS===x.id?'Tap again to delete':'Delete'),note));
     if(strMsg[x.id])c.append(h('div',{c:'sum'},strMsg[x.id]));
     else if(!inMake(x)&&!busy)c.append(h('div',{c:'sum'},'"Add to Make now" asks Gemini once to read the ingredients, so this recipe counts in Make now, Buy next and the bottle sheets.'));
+    c.append(...rateBox(x,save));
   }
   return c;
 }
@@ -844,9 +860,11 @@ function settings(){
   const restore=txt=>{try{const d=JSON.parse(txt);if(!d||!Array.isArray(d.items)||!d.items.every(i=>i&&typeof i.n==='string'&&typeof i.c==='string'))throw 0;
     const gear=Array.isArray(d.gear)?d.gear.filter(g=>g&&typeof g.n==='string').map(g=>({n:g.n,c:typeof g.c==='string'?g.c:'Equipment',w:g.w?String(g.w):undefined,s:g.s?1:0,u:g.u?1:undefined,note:str(g.note)})):seedGear();
     const ingOf=v=>{if(!Array.isArray(v))return undefined;const g=v.map(a=>Array.isArray(a)?a.filter(o=>typeof o==='string'&&o.trim()).slice(0,3):[]).filter(a=>a.length).slice(0,12);return g.length?g:undefined};
-    const saved=Array.isArray(d.saved)?d.saved.filter(x=>x&&typeof x.name==='string'&&typeof x.text==='string').map(x=>({id:String(x.id||uid()),name:x.name,text:x.text,src:x.src==='recipe'?'recipe':'ideas',extra:str(x.extra),ing:ingOf(x.ing),t:+x.t||Date.now()})):[];
+    const rate=v=>{const o={},n=+v.st;if(Number.isInteger(n)&&n>=1&&n<=5)o.st=n;if(str(v.note))o.note=v.note;return o};
+    const saved=Array.isArray(d.saved)?d.saved.filter(x=>x&&typeof x.name==='string'&&typeof x.text==='string').map(x=>({id:String(x.id||uid()),name:x.name,text:x.text,src:x.src==='recipe'?'recipe':'ideas',extra:str(x.extra),ing:ingOf(x.ing),t:+x.t||Date.now(),...rate(x)})):[];
+    const rt=Object.fromEntries(Object.entries(obj(d.rt)).map(([k,v])=>[k,rate(obj(v))]).filter(([k,v])=>v.st||v.note));
     const url=v=>typeof v==='string'&&/^https?:\/\//i.test(v.trim())?v.trim():undefined;
-    S={items:d.items.map(i=>({n:i.n,c:i.c,s:i.s?1:0,u:i.u?1:undefined,l:i.s&&i.l?1:undefined,af:i.af?1:undefined,note:str(i.note),url:url(i.url)})),gear,saved};migrateAF();migrateGear();save();   // older backups: move alcohol-free items to their drink's category, add new kit
+    S={items:d.items.map(i=>({n:i.n,c:i.c,s:i.s?1:0,u:i.u?1:undefined,l:i.s&&i.l?1:undefined,af:i.af?1:undefined,note:str(i.note),url:url(i.url)})),gear,saved,rt};migrateAF();migrateGear();save();   // older backups: move alcohol-free items to their drink's category, add new kit
     let more='';
     if(d.ai){const a=obj(d.ai);
       AI.rec=Object.fromEntries(Object.entries(obj(a.rec)).filter(([k,v])=>typeof v==='string'));
@@ -864,13 +882,13 @@ function settings(){
   const exp=()=>exportBackup(t=>{say(t);bkLine()});
   const fi=h('input',{type:'file',accept:'.json,application/json',onchange:async e=>{const f=e.target.files[0];if(!f)return;try{restore(await f.text())}catch(x){say('Could not read that file.')}}});
   const ta=h('textarea',{rows:'3',placeholder:'…or paste backup text here'});
-  w.append(h('h3',{},'Backup'),h('div',{c:'sum'},'Everything is saved on this device only: your lists, tasting notes, saved recipes and settings. The API key is never included. For a copy that survives a new phone, export a backup: where the browser offers sharing this opens the share sheet so you can send it straight to OneDrive, otherwise it downloads the file. A reminder appears on the Bar tab when a backup is overdue.'),
+  w.append(h('h3',{},'Backup'),h('div',{c:'sum'},'Everything is saved on this device only: your lists, tasting notes, saved recipes, ratings and comments, and settings. The API key is never included. For a copy that survives a new phone, export a backup: where the browser offers sharing this opens the share sheet so you can send it straight to OneDrive, otherwise it downloads the file. A reminder appears on the Bar tab when a backup is overdue.'),
     h('div',{c:'sum'},canShare()?null:'Sharing is not available at this address. On Android, opening the file from a file manager gives a content:// address with no share sheet; opening it in Chrome at a file:/// address (for example file:///sdcard/Download/Home%20Bar.html) brings the share sheet and clipboard back. Chrome keeps data per address, so export here first and restore there.'),
     bkl,h('div',{c:'row2'},h('button',{c:'btn',onclick:exp},'Export backup')),h('div',{c:'sum'},'Restore from a backup file:'),h('div',{c:'row2'},fi),ta,
     h('div',{c:'row2'},h('button',{c:'chip',onclick:()=>restore(ta.value)},'Restore from pasted text')),note);
   // Defaults
   const dn=h('div',{c:'sum'});
-  w.append(h('h3',{},'Default items'),h('div',{c:'sum'},'"Restore missing defaults" adds back any default bottle or essential you deleted and keeps everything you added. "Reset everything" wipes both lists, saved recipes and all cached Gemini answers and starts again from the defaults. Your key and appearance stay.'),
+  w.append(h('h3',{},'Default items'),h('div',{c:'sum'},'"Restore missing defaults" adds back any default bottle or essential you deleted and keeps everything you added. "Reset everything" wipes both lists, saved recipes, your ratings and comments, and all cached Gemini answers and starts again from the defaults. Your key and appearance stay.'),
     h('div',{c:'row2'},h('button',{c:'chip',onclick:()=>{const n=restoreDefaults();dn.textContent=n?n+' default item'+(n>1?'s':'')+' added back.':'All defaults are already present.'}},'Restore missing defaults'),
       h('button',{c:'chip warn',onclick:()=>{if(!confirmReset){confirmReset=true;render();return}resetAll();confirmReset=false;render()}},confirmReset?'Tap again to reset everything':'Reset everything')),dn);
   w.append(h('h3',{},'About'),h('div',{c:'sum'},'Home Bar '+VERSION+' · '+S.items.length+' items · '+S.gear.length+' essentials · '+S.saved.length+' saved recipe'+(S.saved.length===1?'':'s')+' · data stays on this device.'));
