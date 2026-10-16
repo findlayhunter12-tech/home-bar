@@ -2,6 +2,11 @@
 
 The working file is always `Home Bar.html` in the folder above. Before each change the previous version is copied here as `Home Bar v{N} {date} {note}.html`, so each archived file is the final state of that version. Those archived copies stay on the owner's PC and are not in the Git repository, because versions up to v18 carry a personal starting list; from v19 the Git history holds every version.
 
+## v26, 2026-10-16: Write your own recipes
+- Cocktails tab, My recipes: "Write your own recipe" opens a name and recipe box. Saved, it sits with the other saved recipes, marked "Your own recipe", with Copy, Share, rating and comments, Add to Make now and Delete.
+- Every saved recipe, your own or from Gemini, now has Edit for its name and text. Changing the text of one that is in Make now takes it out, since the ingredients Gemini read may no longer match; add it again afterwards.
+- Backups keep your own recipes as such.
+
 ## v25, 2026-10-16: Build around a drink or bottle
 - Ideas: a Build around box above Something to use up. Typing suggests your in-stock bottles and the cocktail names; anything else is passed on as typed.
 - A cocktail name gives one faithful version made with your bottles and one creative twist on it. A bottle you have makes it the star of both drinks. Mood, style and something to use up still apply on top.

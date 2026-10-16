@@ -68,7 +68,7 @@ a{color:var(--acc)}
 <div id="sheet"></div>
 <nav><button class="tab" data-t="stock">🍾 Bar</button><button class="tab" data-t="cocktails">🍸 Cocktails</button><button class="tab" data-t="ideas">✨ Ideas</button><button class="tab" data-t="gear">🧰 Essentials</button><button class="tab" data-t="settings">⚙️ Settings</button></nav>
 <script>
-const VERSION='v25';
+const VERSION='v26';
 // ---------- Default data ----------
 // Starting list for a new install: [in stock, not in stock] per category. Deliberately generic and
 // all "not in stock" so you tick what you own (or restore a backup). Names match the recipe keys in R.
@@ -186,7 +186,7 @@ function seed(){const items=[];for(const c in DEF){DEF[c][0].forEach(n=>items.pu
 let S=null;try{S=JSON.parse(localStorage.getItem('homebar2'))}catch(e){}
 if(!S||!Array.isArray(S.items))S=seed();
 if(!Array.isArray(S.gear))S.gear=seedGear();
-if(!Array.isArray(S.saved))S.saved=[];   // recipes kept from "Surprise me" and "How to make": {id,name,text,src,extra?,t,st?,note?}
+if(!Array.isArray(S.saved))S.saved=[];   // recipes kept from "Surprise me" and "How to make": {id,name,text,src (recipe|ideas|own),extra?,t,st?,note?}
 if(!S.rt||typeof S.rt!=='object')S.rt={};   // your rating (st, 1 to 5) and comments (note) on built-in recipes, by name
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const P=load('homebar_prefs',{col:{},theme:'auto',lastBk:0,chg:0,bkLater:0});   // collapsed categories, appearance, backup tracking
@@ -712,13 +712,14 @@ function savedCard(x){
   const o=openS===x.id,c=h('div',{c:'card'});
   c.append(h('div',{c:'ct',onclick:()=>{openS=o?null:x.id;delS=null;render()}},
     h('div',{c:'ctr'},h('b',{},x.name),inMake(x)?(m=>h('span',{c:m.length?'mut':'y'},m.length?'Need '+m.length:'Ready ✓'))(x.ing.filter(a=>!have(a))):h('span',{c:'mut'},o?'▾':'›')),
-    h('div',{c:'need'},(x.src==='recipe'?'From How to make':'From Surprise me')+(x.extra?' · using '+x.extra:'')+' · '+new Date(x.t).toLocaleDateString()+(inMake(x)?' · in Make now':'')+(rateLine(x)?' · '+rateLine(x):''))));
+    h('div',{c:'need'},(x.src==='own'?'Your own recipe':x.src==='recipe'?'From How to make':'From Surprise me')+(x.extra?' · using '+x.extra:'')+' · '+new Date(x.t).toLocaleDateString()+(inMake(x)?' · in Make now':'')+(rateLine(x)?' · '+rateLine(x):''))));
   if(o){
     const note=h('span',{c:'sum'}),say=t=>{note.textContent=t},busy=strBusy===x.id;
     if(inMake(x))c.append(...ingLines(x.ing));
     c.append(h('div',{c:'out'},x.text),h('div',{c:'row2'},...outChips(()=>x.text,x.name,say),
       inMake(x)?h('button',{c:'chip',onclick:()=>{delete x.ing;save();render()}},'Remove from Make now')
         :h('button',{c:'chip',disabled:busy||strBusy?'':null,onclick:()=>structure(x)},busy?'Reading the recipe…':'Add to Make now'),
+      h('button',{c:'chip',onclick:()=>{wr={x,name:x.name,text:x.text};render()}},'Edit'),
       h('button',{c:'chip warn',onclick:()=>{if(delS!==x.id){delS=x.id;render();return}S.saved=S.saved.filter(y=>y!==x);delS=null;save();render()}},delS===x.id?'Tap again to delete':'Delete'),note));
     if(strMsg[x.id])c.append(h('div',{c:'sum'},strMsg[x.id]));
     else if(!inMake(x)&&!busy)c.append(h('div',{c:'sum'},'"Add to Make now" asks Gemini once to read the ingredients, so this recipe counts in Make now, Buy next and the bottle sheets.'));
@@ -726,8 +727,25 @@ function savedCard(x){
   }
   return c;
 }
+// Writing a new recipe ({name,text}) or editing a saved one ({x,name,text}); typed text lives here so a redraw keeps it
+let wr=null;
+function writeCard(){
+  const c=h('div',{c:'card'}),msg=h('div',{c:'sum'});
+  const ni=h('input',{placeholder:'Name, e.g. Garden Spritz',style:'width:100%;margin-top:8px','aria-label':'Recipe name'});ni.value=wr.name;ni.oninput=()=>{wr.name=ni.value};
+  const ta=h('textarea',{rows:'9',style:'margin-top:8px','aria-label':'Recipe',placeholder:'Ingredients:\n50 ml gin\n25 ml lime juice\n15 ml simple syrup\n\nMethod:\n1. Shake hard with ice.\n2. Strain into a chilled coupe.'});ta.value=wr.text;ta.oninput=()=>{wr.text=ta.value};
+  const ok=()=>{const n=wr.name.trim(),t=wr.text.trim();if(!n||!t){msg.textContent='Give it a name and a recipe.';return}
+    const x=wr.x;
+    if(x){if(t!==x.text&&inMake(x))delete x.ing;x.name=n;x.text=t}   // changed text: the ingredients Gemini read may no longer match, so it leaves Make now
+    else S.saved.unshift({id:uid(),name:n,text:t,src:'own',t:Date.now()});
+    openS=(x||S.saved[0]).id;wr=null;save();render()};
+  c.append(h('b',{},wr.x?'Edit recipe':'New recipe'),ni,ta);
+  if(wr.x&&inMake(wr.x))c.append(h('div',{c:'sum'},'Changing the recipe text takes it out of Make now; add it again afterwards.'));
+  c.append(h('div',{c:'row2'},h('button',{c:'btn',onclick:ok},'Save recipe'),h('button',{c:'chip',onclick:()=>{wr=null;render()}},'Cancel')),msg);
+  return c;
+}
 function cocks(){
   const w=h('div');w.append(h('h1',{},'Cocktails'));
+  if(wr&&wr.x&&!S.saved.includes(wr.x))wr=null;   // the recipe being edited went away (deleted, restore, reset)
   if(!stocked().length)w.append(h('div',{c:'sum'},'Mark what you have in the Bar tab and matches will show up here.'));
   const bn=buyNext(),low=S.items.filter(i=>i.s&&i.l);
   if(low.length){
@@ -744,7 +762,9 @@ function cocks(){
     const txt=()=>[low.length?'Running low:\n'+low.map(i=>'- '+i.n).join('\n'):'',bn.length?'Buy next:\n'+bn.map(c=>'- '+label(c.a)).join('\n'):''].filter(Boolean).join('\n\n');
     w.append(h('div',{c:'row2'},canShare()?h('button',{c:'chip',onclick:()=>share(txt(),'Shopping list',say)},'Share shopping list'):null,h('button',{c:'chip',onclick:()=>copy(txt(),say)},'Copy shopping list'),note));
   }
-  if(S.saved.length){w.append(h('h3',{},'My recipes ('+S.saved.length+')'));S.saved.forEach(x=>w.append(savedCard(x)))}
+  w.append(h('h3',{},'My recipes'+(S.saved.length?' ('+S.saved.length+')':'')),
+    wr&&!wr.x?writeCard():h('div',{c:'row2',style:'margin-top:0'},h('button',{c:'chip',onclick:()=>{wr={name:'',text:''};render()}},'Write your own recipe')));
+  S.saved.forEach(x=>w.append(wr&&wr.x===x?writeCard():savedCard(x)));
   const rows=allRecipes().map(r=>({r,m:r.ing.filter(a=>!have(a))}));
   [['Make now',x=>x.m.length===0],['One ingredient away',x=>x.m.length===1],['Further away',x=>x.m.length>1]].forEach(([t,f])=>{
     const g=rows.filter(f).sort((p,q)=>p.m.length-q.m.length);if(!g.length)return;
@@ -869,7 +889,7 @@ function settings(){
     const gear=Array.isArray(d.gear)?d.gear.filter(g=>g&&typeof g.n==='string').map(g=>({n:g.n,c:typeof g.c==='string'?g.c:'Equipment',w:g.w?String(g.w):undefined,s:g.s?1:0,u:g.u?1:undefined,note:str(g.note)})):seedGear();
     const ingOf=v=>{if(!Array.isArray(v))return undefined;const g=v.map(a=>Array.isArray(a)?a.filter(o=>typeof o==='string'&&o.trim()).slice(0,3):[]).filter(a=>a.length).slice(0,12);return g.length?g:undefined};
     const rate=v=>{const o={},n=+v.st;if(Number.isInteger(n)&&n>=1&&n<=5)o.st=n;if(str(v.note))o.note=v.note;return o};
-    const saved=Array.isArray(d.saved)?d.saved.filter(x=>x&&typeof x.name==='string'&&typeof x.text==='string').map(x=>({id:String(x.id||uid()),name:x.name,text:x.text,src:x.src==='recipe'?'recipe':'ideas',extra:str(x.extra),ing:ingOf(x.ing),t:+x.t||Date.now(),...rate(x)})):[];
+    const saved=Array.isArray(d.saved)?d.saved.filter(x=>x&&typeof x.name==='string'&&typeof x.text==='string').map(x=>({id:String(x.id||uid()),name:x.name,text:x.text,src:['recipe','own'].includes(x.src)?x.src:'ideas',extra:str(x.extra),ing:ingOf(x.ing),t:+x.t||Date.now(),...rate(x)})):[];
     const rt=Object.fromEntries(Object.entries(obj(d.rt)).map(([k,v])=>[k,rate(obj(v))]).filter(([k,v])=>v.st||v.note));
     const url=v=>typeof v==='string'&&/^https?:\/\//i.test(v.trim())?v.trim():undefined;
     S={items:d.items.map(i=>({n:i.n,c:i.c,s:i.s?1:0,u:i.u?1:undefined,l:i.s&&i.l?1:undefined,af:i.af?1:undefined,note:str(i.note),url:url(i.url)})),gear,saved,rt};migrateAF();migrateGear();save();   // older backups: move alcohol-free items to their drink's category, add new kit
