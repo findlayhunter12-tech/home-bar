@@ -4,7 +4,7 @@ A small web app for keeping track of a home bar: what bottles you have, what you
 
 ## What it does
 
-- **Bar.** Your bottles and mixers by category. Tick what is in stock, flag what is running low, search, and rename or delete in Edit mode. Tap a bottle for tasting notes, the cocktails that use it, your own notes, a link, and to move it to another category. Alcohol-free versions sit with the drink they replace, carry a 0% tag, and count towards cocktails.
+- **Bar.** Your bottles and mixers by category. Tick what is in stock, flag what is running low, search, and rename or delete in Edit mode. Tap a bottle for tasting notes, the cocktails that use it, your own notes, a link, and to move it to another category. Alcohol-free versions sit with the drink they replace, carry a 0% tag, and count towards cocktails. Limes and Lime juice (and Lemons and Lemon juice) switch in and out of stock together.
 - **Add from photo.** Take a picture of a shelf and Gemini lists the bottles it can read. You review them before anything is saved. A specific bottle gets its own entry and also ticks the generic one it belongs to (a Johnnie Walker ticks Scotch whisky), so recipes find it.
 - **Cocktails.** 50 essential cocktails, from the Old Fashioned to tiki and modern classics, plus a few easy extras, sorted into what you can make now, what is one ingredient away, and what is further off. Also a running-low shopping list, "Buy next" suggestions for the bottle that unlocks the most drinks, and your saved recipes. Write your own recipes too, and edit any saved one. Rate any drink out of five stars and add your own comments to it.
 - **How to make.** Gemini writes a recipe for the exact bottles you have, in ml, with a method that suits your bar kit.

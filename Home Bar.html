@@ -68,7 +68,7 @@ a{color:var(--acc)}
 <div id="sheet"></div>
 <nav><button class="tab" data-t="stock">🍾 Bar</button><button class="tab" data-t="cocktails">🍸 Cocktails</button><button class="tab" data-t="ideas">✨ Ideas</button><button class="tab" data-t="gear">🧰 Essentials</button><button class="tab" data-t="settings">⚙️ Settings</button></nav>
 <script>
-const VERSION='v27';
+const VERSION='v28';
 // ---------- Default data ----------
 // Starting list for a new install: [in stock, not in stock] per category. Deliberately generic and
 // all "not in stock" so you tick what you own (or restore a backup). Names match the recipe keys in R.
@@ -195,7 +195,10 @@ if(migrateAF()+migrateGear())save();
 const AI=load('homebar_ai',{rec:{},ideas:null,notes:{},gear:{}});    // cached Gemini answers (recipes, ideas, per-bottle notes, per-essential tips)
 if(!AI.notes||typeof AI.notes!=='object')AI.notes={};
 if(!AI.gear||typeof AI.gear!=='object')AI.gear={};
-function setStock(i,v){i.s=v?1:0;if(!i.s)delete i.l;save()}  // out of stock can't also be "running low"
+// Fresh fruit and its juice go in and out of stock together: recipes take either, so one switch should do.
+const PAIRS=[['limes','lime juice'],['lemons','lemon juice']];
+function setStock(i,v){const p=PAIRS.find(x=>x.includes(norm(i.n)));
+  (p?S.items.filter(x=>p.includes(norm(x.n))):[i]).forEach(x=>{x.s=v?1:0;if(!x.s)delete x.l});save()}  // out of stock can't also be "running low"
 function removeItem(i){S.items=S.items.filter(x=>x!==i);if(!S.items.some(x=>x.n===i.n)&&AI.notes[i.n]){delete AI.notes[i.n];store('homebar_ai',AI)}save()}  // drop its tasting notes too
 // Inline rename used by Edit mode on the Bar and Essentials tabs. Tasting notes follow the new name.
 let ren=null,renMsg='';
