@@ -68,7 +68,7 @@ a{color:var(--acc)}
 <div id="sheet"></div>
 <nav><button class="tab" data-t="stock">🍾 Bar</button><button class="tab" data-t="cocktails">🍸 Cocktails</button><button class="tab" data-t="ideas">✨ Ideas</button><button class="tab" data-t="gear">🧰 Essentials</button><button class="tab" data-t="settings">⚙️ Settings</button></nav>
 <script>
-const VERSION='v26';
+const VERSION='v27';
 // ---------- Default data ----------
 // Starting list for a new install: [in stock, not in stock] per category. Deliberately generic and
 // all "not in stock" so you tick what you own (or restore a backup). Names match the recipe keys in R.
@@ -446,10 +446,13 @@ async function shrink(f){
   }finally{URL.revokeObjectURL(url)}
 }
 const SCHEMA={type:'OBJECT',properties:{items:{type:'ARRAY',items:{type:'OBJECT',properties:{name:{type:'STRING'},category:{type:'STRING'},match:{type:'STRING',nullable:true},alcoholFree:{type:'BOOLEAN',nullable:true}},required:['name','category']}}},required:['items']};
+// Starting-list names: a photo that matches one of these is a specific bottle of that kind, so it gets its own entry and ticks the generic too.
+const GEN=new Set(Object.values(DEF).flat(2));
 function matchItem(name,hint){
+  const k=norm(name),same=S.items.find(i=>norm(i.n)===k);if(same)return{m:same};   // already on the list by this name
   let m=hint?S.items.find(i=>i.n===hint):null;
-  if(!m){const k=norm(name);if(k.length>=3)m=S.items.find(i=>{const x=norm(i.n);return x===k||(' '+x+' ').includes(' '+k+' ')||(' '+k+' ').includes(' '+x+' ')})||null}
-  return m;
+  if(!m&&k.length>=3)m=S.items.find(i=>{const x=norm(i.n);return (' '+x+' ').includes(' '+k+' ')||(' '+k+' ').includes(' '+x+' ')})||null;
+  return m&&GEN.has(m.n)?{g:m}:{m};
 }
 let scanning=false;
 async function scan(f){
@@ -461,11 +464,12 @@ async function scan(f){
     const prompt='This photo shows one or more bottles or ingredients for a home bar. List every distinct product you can identify. For each give: name (brand and product as printed, tidied up, e.g. "Hendrick\'s Gin"), category (choose one of: '+cats().join('; ')+'), and match (the exact string from the existing list below if it is the same product or a generic placeholder for it such as "Bourbon" for a bourbon, otherwise null), and alcoholFree (true only for an alcohol-free or 0.0% product; put such a product in the category of the drink it replaces, for example an alcohol-free gin under Gin). Existing list: '+JSON.stringify(S.items.map(i=>i.n))+'. If no bottle or ingredient is visible return an empty list.';
     const j=await geminiJSON(prompt,data,SCHEMA);
     const rows=(j.items||[]).filter(it=>it&&it.name).map(it=>{
-      const n=String(it.name).trim(),m=matchItem(it.name,it.match);
-      let c=cats().find(c=>norm(c)===norm(it.category))||(m?m.c:(it.category||'Other'));
+      const n=String(it.name).trim();let{m,g}=matchItem(it.name,it.match);
+      let c=cats().find(c=>norm(c)===norm(it.category))||((m||g)?(m||g).c:(it.category||'Other'));
       const af=it.alcoholFree===true||!!afOf(n,c);
       if(NACAT.test(c))c=homeFor(n)||c;   // a separate non-alcoholic category is not used any more
-      return{on:1,n,c,m,af};
+      if(g&&!!g.af!==af)g=null;   // an alcohol-free bottle must not tick the regular generic, or the reverse
+      return{on:1,n,c,m,g,af,add:1};
     });
     rev=rows.length?{img:data,rows}:null;scanMsg=rows.length?'':'No bottles or ingredients found in that photo.';
   }catch(e){scanMsg=gerr(e)}
@@ -481,11 +485,16 @@ function review(){
     const ni=h('input',{value:r.n,style:'width:100%','aria-label':'Name'});ni.oninput=()=>{r.n=ni.value};
     const opts=cats();if(!opts.includes(r.c))opts.push(r.c);
     const sel=h('select',{'aria-label':'Category'},...opts.map(x=>h('option',{value:x},x)));sel.value=r.c;sel.onchange=()=>{r.c=sel.value};
-    const badge=r.m?h('span',{c:'badge ok'},r.m.s?(r.m.l?'Restock: clears "running low" on '+r.m.n:'Already in stock: '+r.m.n):'Update: mark "'+r.m.n+'" in stock'):h('span',{c:'badge new'},'New item');
-    const afc=r.m?null:h('button',{c:'chip'+(r.af?' on':''),'aria-pressed':String(!!r.af),onclick:e=>{r.af=!r.af;const b=e.currentTarget;b.classList.toggle('on',r.af);b.setAttribute('aria-pressed',String(r.af));b.textContent=r.af?'0% ✓':'0%?'}},r.af?'0% ✓':'0%?');
-    c.append(h('div',{c:'rev'},cb,h('div',{},ni,h('div',{c:'row2',style:'margin:6px 0 0'},sel,afc,badge))));
+    const upd=x=>x.s?(x.l?'Restock: clears "running low" on '+x.n:'Already in stock: '+x.n):'Update: mark "'+x.n+'" in stock';
+    const badge=r.m?h('span',{c:'badge ok'},upd(r.m)):r.g&&!r.add?h('span',{c:'badge ok'},upd(r.g)):h('span',{c:'badge new'},'New item'+(r.g?(r.g.s?', counts as '+r.g.n:', and ticks "'+r.g.n+'"'):''));
+    const afc=r.m||(r.g&&!r.add)?null:h('button',{c:'chip'+(r.af?' on':''),'aria-pressed':String(!!r.af),onclick:e=>{r.af=!r.af;const b=e.currentTarget;b.classList.toggle('on',r.af);b.setAttribute('aria-pressed',String(r.af));b.textContent=r.af?'0% ✓':'0%?'}},r.af?'0% ✓':'0%?');
+    const addc=r.g?h('button',{c:'chip'+(r.add?' on':''),'aria-pressed':String(!!r.add),onclick:()=>{r.add=r.add?0:1;render()}},r.add?'Own entry ✓':'Own entry?'):null;   // off: only tick the generic, e.g. a photo of limes
+    c.append(h('div',{c:'rev'},cb,h('div',{},ni,h('div',{c:'row2',style:'margin:6px 0 0'},sel,afc,addc,badge))));
   });
-  const apply=()=>{let a=0,u=0,rl=0;rev.rows.forEach(r=>{if(!r.on)return;const n=r.n.trim();if(!n)return;if(r.m){if(!r.m.s){r.m.s=1;delete r.m.l;u++}else if(r.m.l){delete r.m.l;rl++}}else{S.items.push({n,c:r.c,s:1,u:1,af:r.af||NACAT.test(r.c)?1:undefined});a++}});
+  const apply=()=>{let a=0,u=0,rl=0;const tick=x=>{if(!x.s){x.s=1;delete x.l;u++}else if(x.l){delete x.l;rl++}};
+    rev.rows.forEach(r=>{if(!r.on)return;const n=r.n.trim();if(!n)return;if(r.m){tick(r.m);return}
+      if(r.g){tick(r.g);if(!r.add||S.items.some(i=>norm(i.n)===norm(n)))return}   // name edited to one already listed: no duplicate
+      S.items.push({n,c:r.c,s:1,u:1,af:r.af||NACAT.test(r.c)?1:undefined});a++});
     save();rev=null;const p=[];if(a)p.push(a+' added');if(u)p.push(u+' marked in stock');if(rl)p.push(rl+' restocked');say(p.length?p.join(', ')+'.':'Nothing to change.');render()};
   c.append(h('div',{c:'row2'},h('button',{c:'btn',onclick:apply},'Add to my bar')));
   return c;

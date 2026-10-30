@@ -2,6 +2,12 @@
 
 The working file is always `Home Bar.html` in the folder above. Before each change the previous version is copied here as `Home Bar v{N} {date} {note}.html`, so each archived file is the final state of that version. Those archived copies stay on the owner's PC and are not in the Git repository, because versions up to v18 carry a personal starting list; from v19 the Git history holds every version.
 
+## v27, 2026-10-30: Photo adds the actual bottle
+- Add from photo: a bottle that Gemini matches to a generic starting-list entry (Johnnie Walker Black Label to Scotch whisky) is now added as its own entry and the generic is ticked too, so recipes still find it. Before, only the generic was ticked and the bottle itself never reached the list.
+- The review shows "New item, and ticks Scotch whisky" (or "counts as" when the generic is already in stock) and an "Own entry" chip; turn it off to only tick the generic, for example for a photo of limes.
+- A bottle already on the list by its own name is updated as before, never added twice, even if you edit the name in the review to one that exists.
+- An alcohol-free bottle never ticks the regular generic, or the reverse.
+
 ## v26, 2026-10-16: Write your own recipes
 - Cocktails tab, My recipes: "Write your own recipe" opens a name and recipe box. Saved, it sits with the other saved recipes, marked "Your own recipe", with Copy, Share, rating and comments, Add to Make now and Delete.
 - Every saved recipe, your own or from Gemini, now has Edit for its name and text. Changing the text of one that is in Make now takes it out, since the ingredients Gemini read may no longer match; add it again afterwards.
