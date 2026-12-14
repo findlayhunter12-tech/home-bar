@@ -58,8 +58,9 @@ a{color:var(--acc)}
 .tag.low{color:var(--no);border-color:var(--no)}
 .tag.af{color:var(--ok);border-color:var(--ok)}
 .veil{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10}
-.sheet{position:fixed;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:var(--bg);border-radius:16px 16px 0 0;padding:14px 16px calc(20px + env(safe-area-inset-bottom,0px));z-index:11;max-width:640px;margin:0 auto;box-shadow:0 -4px 24px rgba(0,0,0,.25)}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:88vh;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 24px);box-sizing:border-box;overflow:auto;background:var(--bg);border-radius:16px 16px 0 0;padding:14px 16px calc(20px + env(safe-area-inset-bottom,0px));z-index:11;max-width:640px;margin:0 auto;box-shadow:0 -4px 24px rgba(0,0,0,.25)}
 .veil.top{z-index:12}.sheet.top{z-index:13}
+.sheet>.ctr:first-child{position:sticky;top:-14px;margin:-14px 0 0;padding:14px 0 8px;background:var(--bg);z-index:1}
 .sheet h2{font-size:19px;margin:0;line-height:1.25}
 .sheet h3{margin-top:16px}
 .lk{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;align-items:center}
@@ -68,7 +69,7 @@ a{color:var(--acc)}
 <div id="sheet"></div>
 <nav><button class="tab" data-t="stock">🍾 Bar</button><button class="tab" data-t="cocktails">🍸 Cocktails</button><button class="tab" data-t="ideas">✨ Ideas</button><button class="tab" data-t="gear">🧰 Essentials</button><button class="tab" data-t="settings">⚙️ Settings</button></nav>
 <script>
-const VERSION='v28';
+const VERSION='v29';
 // ---------- Default data ----------
 // Starting list for a new install: [in stock, not in stock] per category. Deliberately generic and
 // all "not in stock" so you tick what you own (or restore a backup). Names match the recipe keys in R.
@@ -345,11 +346,11 @@ function copyOld(t){
 }
 function manualCopy(t){
   const ta=h('textarea',{rows:'8',readonly:''});ta.value=t;
-  const box=h('div',{id:'manual'}),close=()=>box.remove();
+  const box=h('div',{id:'manual'}),close=()=>{box.remove();armBack()};
   box.append(h('div',{c:'veil top',onclick:close}),h('div',{c:'sheet top'},
     h('div',{c:'ctr'},h('h2',{},'Copy by hand'),h('button',{c:'chip',onclick:close},'Close')),
     h('div',{c:'sum',style:'margin:8px 0'},'This browser will not let the app copy for you. Long-press the text, choose Select all, then Copy.'),ta));
-  document.body.append(box);ta.focus();ta.select();
+  document.body.append(box);armBack();ta.focus();ta.select();
 }
 async function copy(t,say){
   if(navigator.clipboard&&navigator.clipboard.writeText){try{await navigator.clipboard.writeText(t);say('Copied.');return}catch(e){}}
@@ -680,8 +681,15 @@ function gdetail(){
   s.append(h('h3',{},'Your notes'),ta);
   return s;
 }
-function drawSheet(){const on=det||gdet;$('#sheet').replaceChildren(...(on?[h('div',{c:'veil',onclick:closeDet}),det?detail():gdetail()]:[]));document.body.style.overflow=on?'hidden':''}
-document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const m=$('#manual');if(m){m.remove();return}if(det||gdet)closeDet()});
+function drawSheet(){const on=det||gdet;$('#sheet').replaceChildren(...(on?[h('div',{c:'veil',onclick:closeDet}),det?detail():gdetail()]:[]));document.body.style.overflow=on?'hidden':'';armBack()}
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const m=$('#manual');if(m){m.remove();armBack();return}if(det||gdet)closeDet()});
+// Phone Back button: while a sheet or a cocktail card is open, one extra history entry sits on top, so Back
+// closes the topmost thing instead of leaving the app. Closing it any other way drops that entry again.
+const closer=()=>$('#manual')?()=>{$('#manual').remove();armBack()}:det||gdet?closeDet:tab==='cocktails'&&(open||openS)?()=>{open=null;openS=null;delS=null;render()}:null;
+let armed=!!(history.state&&history.state.hb);   // own flag: history.back() is async, so history.state lags behind
+function armBack(){const on=!!closer();if(on&&!armed){history.pushState({hb:1},'');armed=true}else if(!on&&armed){armed=false;history.back()}}
+history.scrollRestoration='manual';   // going back must not jump the page to where it was when the entry was added
+addEventListener('popstate',()=>{armed=false;const c=closer();if(c)c()});
 // ---------- Your rating and comments ----------
 // A saved recipe carries st/note itself (deleting it takes them along); a built-in one keeps them in S.rt by name.
 const rateOf=r=>r.saved||S.rt[r.name]||{};
@@ -938,6 +946,7 @@ function settings(){
 function render(){
   document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
   $('#main').replaceChildren(tab==='stock'?stock():tab==='cocktails'?cocks():tab==='ideas'?ideas():tab==='gear'?gear():settings());
+  armBack();
 }
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.t;confirmReset=false;delS=null;ren=null;renMsg='';edit=false;scanMsg='';det=null;gdet=null;drawSheet();render();scrollTo(0,0)}));
 applyTheme();render();

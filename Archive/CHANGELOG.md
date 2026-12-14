@@ -2,6 +2,10 @@
 
 The working file is always `Home Bar.html` in the folder above. Before each change the previous version is copied here as `Home Bar v{N} {date} {note}.html`, so each archived file is the final state of that version. Those archived copies stay on the owner's PC and are not in the Git repository, because versions up to v18 carry a personal starting list; from v19 the Git history holds every version.
 
+## v29, 2026-12-14: Sheets fit the screen, Back closes them
+- Fix: after a Chrome for Android update, a long bottle or Essentials sheet could run past the top of the screen, hiding its Close button. Sheets are now capped to the part of the screen you can actually see, and the title row with Close stays pinned at the top while you scroll inside the sheet.
+- The phone's Back button or gesture now closes whatever is open (a bottle or Essentials sheet, the Copy by hand box, or an opened cocktail card) one at a time, instead of leaving the app. With nothing open, Back works as before.
+
 ## v28, 2026-10-30: Limes and lemons linked to their juice
 - Limes and Lime juice, and Lemons and Lemon juice, now switch together: turn one in or out of stock and the other follows, on the Bar list and the bottle sheet. Both entries stay, and recipes take either as before.
 - Only these exact names are linked; a custom entry such as "Amalfi lemons" switches on its own.
