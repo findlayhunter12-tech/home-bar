@@ -7,7 +7,7 @@ The working file is always `Home Bar.html` in the folder above. Before each chan
 - Connect with an invite link or the firebaseConfig block, then sign in with Google. The first phone starts the shared bar with its own data; a phone that joins switches to the shared bar after its own is kept aside, and that copy can be exported.
 - Shared: stock, essentials, recipes, ratings and comments, notes, icons and cached Gemini answers. Not shared: the Gemini key, theme and folded sections.
 - Changes merge entry by entry and field by field. If both rewrite the same recipe, the other text goes under Versions. Changes made offline are sent later. A change from the other phone never redraws the screen while you are typing.
-- Shared entries go through the same checks as a restored backup. Reset everything and Restore say so when they would change the shared bar for everyone.
+- Shared entries go through the same checks as a restored backup. Reset everything says so when it would change the shared bar for everyone, and restoring a backup first lists what would be removed, changed back and added, with a chance to export the current bar or cancel.
 
 ## v37, 2026-12-30: Tidier Cocktails tab, shopping on the Bar
 - Running low and Buy next (with Share and Copy shopping list) moved from the Cocktails tab to the top of the Bar tab, where you mark what you have. Buy next updates as soon as you switch a bottle on or off.

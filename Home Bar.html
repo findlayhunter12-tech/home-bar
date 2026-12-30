@@ -1158,9 +1158,9 @@ let shF=null,shUser=null,shRem=null,shLive=false,shBusy=false,shOff=null,shT=0,s
 // One JSON text per value, with sorted fields and no empty ones, so equal things compare equal on every phone.
 const shJ=v=>JSON.stringify(v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).filter(([k,x])=>x!==undefined&&!(Array.isArray(x)&&!x.length)).sort(([a],[b])=>a<b?-1:1)):v);
 const shNames=(p,l)=>{const n={};return l.map(o=>{const k=p+o.n;n[k]=(n[k]||0)+1;return [n[k]>1?k+'#'+n[k]:k,o]})};   // two entries with one name stay two
-const shSets=()=>({r:S.rt,c:S.ci,ar:AI.rec,an:AI.notes,ag:AI.gear});
-const shEnts=()=>[...shNames('i:',S.items),...shNames('g:',S.gear),...S.saved.map(x=>['s:'+x.id,x]),...Object.entries(shSets()).flatMap(([p,o])=>Object.entries(o).map(([k,v])=>[p+':'+k,v])),...(AI.ideas?[['ideas:',AI.ideas]]:[])];
-const shFlat=()=>Object.fromEntries(shEnts().map(([k,v])=>[k,shJ(v)]));
+const shSets=(s=S,a=AI)=>({r:s.rt,c:s.ci,ar:a.rec,an:a.notes,ag:a.gear});
+const shEnts=(s=S,a=AI)=>[...shNames('i:',s.items),...shNames('g:',s.gear),...s.saved.map(x=>['s:'+x.id,x]),...Object.entries(shSets(s,a)).flatMap(([p,o])=>Object.entries(o).map(([k,v])=>[p+':'+k,v])),...(a.ideas?[['ideas:',a.ideas]]:[])];
+const shFlat=(s,a)=>Object.fromEntries(shEnts(s,a).map(([k,v])=>[k,shJ(v)]));
 // Three-way merge of one entry: b = last shared text, l = this phone, r = shared bar now (null = not there). Field by field, so two
 // people changing different things about one entry both keep their change. The same field on both sides: this phone's wins.
 function shMerge(k,b,l,r){
@@ -1193,8 +1193,9 @@ function shPut(k,raw){
   return true}
 // Takes in shared entries [[key,text or null]]: merge, show, remember. Unusable ones are left alone in the shared bar.
 function shTake(list){
-  const cur=shFlat();let n=0;
-  list.forEach(([k,r])=>{const b=shB[k]===undefined?null:shB[k],l=cur[k]===undefined?null:cur[k],v=shMerge(k,b,l,r);
+  const cur=shFlat(),up=(a,b)=>a[0]<b[0]?-1:1;let n=0;
+  // Deletions first and "X#2" before "X", as removing the first of two equal names renumbers the second; then the rest in order.
+  [...list.filter(e=>e[1]===null).sort((a,b)=>up(b,a)),...list.filter(e=>e[1]!==null).sort(up)].forEach(([k,r])=>{const b=shB[k]===undefined?null:shB[k],l=cur[k]===undefined?null:cur[k],v=shMerge(k,b,l,r);
     if(v!==l){if(!shPut(k,v))return;n++}
     if(r===null)delete shB[k];else shB[k]=r});
   if(n)shSave();
@@ -1294,6 +1295,16 @@ function shBox(){
   if(localStorage.getItem(SHO))w.append(h('div',{c:'row2'},b('Export this phone\'s bar from before sharing',()=>exportBackup(say,localStorage.getItem(SHO)))));
   if(shOn())w.append(p('Only the Google accounts allowed in the Firebase rules get in, so the link alone shows nothing. Stop sharing keeps the current lists on this phone and leaves the shared bar alone.'));
   return w}
+// What restoring backup d would do to the shared bar, asked before it happens: it changes everyone's phone.
+function shRestoreAsk(d,go,cancel,say){
+  const s=clean(d);if(!Array.isArray(d.gear))s.gear=seedGear();
+  const now=shFlat(),nw=shFlat(s,d.ai?cleanAI(obj(d.ai)):AI),N={i:'item',g:'essential',s:'recipe'},nm=Object.fromEntries(shEnts().map(([k,v])=>[k,v&&(v.name||v.n)]));
+  const line=(t,ks)=>{if(!ks.length)return null;const c={};ks.forEach(k=>{const n=N[k.split(':')[0]]||'note, rating or answer';c[n]=(c[n]||0)+1});
+    return h('div',{c:'need'},t+': '+Object.entries(c).map(([n,x])=>x+' '+(x===1?n:n==='note, rating or answer'?'notes, ratings or answers':n+'s')).join(', ')+'.')};
+  const gone=Object.keys(now).filter(k=>nw[k]===undefined),names=gone.filter(k=>/^[igs]:/.test(k)).map(k=>nm[k]);
+  const ls=[line('Removed',gone),names.length?h('div',{c:'need'},names.slice(0,10).join(', ')+(names.length>10?' and '+(names.length-10)+' more':'')):null,line('Changed back',Object.keys(nw).filter(k=>now[k]!==undefined&&now[k]!==nw[k])),line('Added',Object.keys(nw).filter(k=>now[k]===undefined))].filter(Boolean);
+  return h('div',{c:'card',role:'alertdialog','aria-label':'Restore for everyone?'},h('b',{},'Restore for everyone?'),h('div',{c:'need'},'This bar is shared, so the backup'+(+d.t?' from '+when(+d.t):'')+' replaces it on every phone.'),...(ls.length?ls:[h('div',{c:'need'},'Nothing would change.')]),
+    h('div',{c:'row2'},h('button',{c:'chip',onclick:()=>exportBackup(say)},'Export the current bar first'),h('button',{c:'chip warn',onclick:go},'Restore for everyone'),h('button',{c:'chip',onclick:cancel},'Cancel')))}
 // An invite link opens Settings with the question; the details leave the address bar straight away.
 function shInvite(){
   if(!/^#join=/.test(location.hash))return false;const c=shParse(location.hash);history.replaceState(history.state,'',location.pathname+location.search);
@@ -1338,7 +1349,8 @@ function settings(){
   // Backup
   const note=h('div',{c:'sum'}),say=t=>{note.textContent=t};note.textContent=bkMsg;bkMsg='';
   // Accepts both the old item-only backup and the full v12 backup (items, gear, saved recipes, Gemini cache, preferences). Never the key.
-  const restore=txt=>{try{const d=JSON.parse(txt);if(!d||!Array.isArray(d.items)||!d.items.every(i=>i&&typeof i.n==='string'&&typeof i.c==='string'))throw 0;
+  const restore=(txt,sure)=>{try{const d=JSON.parse(txt);if(!d||!Array.isArray(d.items)||!d.items.every(i=>i&&typeof i.n==='string'&&typeof i.c==='string'))throw 0;
+    if(shOn()&&!sure){const m=h('div',{c:'sum'});note.replaceChildren(shRestoreAsk(d,()=>restore(txt,true),()=>say('Nothing was changed.'),t=>{m.textContent=t}),m);note.scrollIntoView({block:'center'});return}
     S=clean(d);if(!Array.isArray(d.gear))S.gear=seedGear();const saved=S.saved;migrateAF();migrateGear();showPics();save();   // older backups: move alcohol-free items to their drink's category, add new kit
     let more='';
     if(d.ai){const a=obj(d.ai);
@@ -1352,7 +1364,7 @@ function settings(){
   const bkl=h('div',{c:'sum'});
   const bkLine=()=>{bkl.textContent=P.lastBk?'Last backup: '+new Date(P.lastBk).toLocaleDateString()+' ('+ago(P.lastBk)+')'+(S.t>P.lastBk?' · changed since':' · up to date'):'No backup taken yet.'};bkLine();
   const exp=()=>exportBackup(t=>{say(t);bkLine()});
-  const fi=h('input',{type:'file',accept:'.json,application/json',onchange:async e=>{const f=e.target.files[0];if(!f)return;try{restore(await f.text())}catch(x){say('Could not read that file.')}}});
+  const fi=h('input',{type:'file',accept:'.json,application/json',onchange:async e=>{const f=e.target.files[0];if(!f)return;try{const t=await f.text();e.target.value='';restore(t)}catch(x){say('Could not read that file.')}}});
   const ta=h('textarea',{rows:'3',placeholder:'…or paste backup text here'});
   w.append(h('h3',{},'Backup'),h('div',{c:'sum'},(shOn()?'Restoring a backup here changes the shared bar for everyone. ':'')+'Everything is saved on this device'+(shOn()?' and in the shared bar':' only')+': your lists, tasting notes, saved recipes, ratings and comments, and settings. The API key is never included. For a copy that survives a new phone, export a backup: where the browser offers sharing this opens the share sheet so you can send it straight to OneDrive, otherwise it downloads the file. A reminder appears on the Bar tab when a backup is overdue.'),
     h('div',{c:'sum'},canShare()?null:'Sharing is not available at this address. On Android, opening the file from a file manager gives a content:// address with no share sheet; opening it in Chrome at a file:/// address (for example file:///sdcard/Download/Home%20Bar.html) brings the share sheet and clipboard back. Chrome keeps data per address, so export here first and restore there.'),
