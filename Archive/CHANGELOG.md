@@ -2,6 +2,11 @@
 
 The working file is always `Home Bar.html` in the folder above. Before each change the previous version is copied here as `Home Bar v{N} {date} {note}.html`, so each archived file is the final state of that version. Those archived copies stay on the owner's PC and are not in the Git repository, because versions up to v18 carry a personal starting list; from v19 the Git history holds every version.
 
+## v31, 2026-12-30: Install from Chrome
+- The app can be installed from Chrome (menu, Add to home screen or Install app) when opened at its web address. It then opens in its own window with a Dry Martini icon, like a normal app.
+- An installed app shares its data with the same web address in Chrome. A copy opened from a file on the phone keeps its own separate data, so export a backup there and restore it in the installed app.
+- It still needs a connection to open; working fully offline is not built.
+
 ## v30, 2026-12-30: Icons and drink pictures
 - Drawn icons replace the emojis on the bottom tabs, and every built-in Bar and Essentials category has its own icon in its heading.
 - Each of the 21 built-in Essentials items has a picture, and so do the Mood and Style chips on Ideas.

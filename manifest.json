@@ -1,0 +1,16 @@
+{
+  "name": "Home Bar",
+  "short_name": "Home Bar",
+  "description": "What's in your bar, what you can make with it, and ideas for more.",
+  "id": "./",
+  "start_url": "./Home%20Bar.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#faf7f2",
+  "theme_color": "#faf7f2",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
