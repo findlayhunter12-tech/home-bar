@@ -8,6 +8,7 @@ The working file is always `Home Bar.html` in the folder above. Before each chan
 - My recipes has "Draw pictures (N)" for every recipe without one, on the large free allowance model, with progress and Stop.
 - Settings switch "Draw a picture for each new saved recipe" (off by default, one Gemini call per recipe).
 - When a recipe with a drawn picture is edited or regenerated, it offers Redraw picture or Keep picture. Picking a picture by hand still works: in Picture the drawn picture is the first tile, under the recipe's name and highlighted while in use, so you can switch to a built-in cocktail and back.
+- The picture picker is split into sections: Cocktails and Glassware for recipes; Bar, Glassware and Equipment for categories and kit.
 - Drawn pictures are kept in backups and checked on restore.
 
 ## v35, 2026-12-30: Notes for every item

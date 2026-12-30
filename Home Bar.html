@@ -23,6 +23,7 @@
 .chip.sm{padding:3px 10px;font-size:12px;text-transform:none;letter-spacing:0;font-weight:400}
 .pk{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;margin-top:10px}
 .pk button{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 2px;color:var(--fg);font:inherit;font-size:11px;line-height:1.2;display:flex;flex-direction:column;align-items:center;gap:3px}
+.pk h3{grid-column:1/-1;margin:6px 0 -2px}
 .pk button.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif;padding-bottom:76px}
@@ -399,8 +400,10 @@ const ICOK=v=>typeof v==='string'&&/^[a-z0-9-]{1,60}$/.test(v)?v:undefined;
 function ico(id,sz){if(!id||!document.getElementById(id))return null;const n='http://www.w3.org/2000/svg',s=document.createElementNS(n,'svg'),u=document.createElementNS(n,'use');
   [['class','ic'],['width',sz],['height',sz],['viewBox','0 0 64 64'],['aria-hidden','true']].forEach(([k,v])=>s.setAttribute(k,v));u.setAttribute('href','#'+id);s.append(u);return s}
 const catIc=c=>S.ci[c]||CATI[c],gearIc=g=>g.ic||GEARI[g.n],savIc=x=>x.ic||(x.pic&&picId(x))||DEFGL;   // picked by hand, else drawn by Gemini, else a plain glass
-const ICAT=()=>[...Object.entries(CATI),...Object.entries(GEARI)].map(([k,v])=>[v,k]);   // choices for categories and kit
-const IREC=()=>[...R.map(r=>[ckId(r.name),r.name]),...Object.entries(GEARI).filter(([k,v])=>v.startsWith('glassware-')).map(([k,v])=>[v,k])];   // choices for recipes
+// Picker choices: [id,label] tiles, with plain strings as section headings.
+const IGL=()=>Object.entries(GEARI).filter(([k,v])=>v.startsWith('glassware-')).map(([k,v])=>[v,k]);
+const ICAT=()=>['Bar',...Object.entries(CATI).map(([k,v])=>[v,k]),'Glassware',...IGL(),'Equipment',...Object.entries(GEARI).filter(([k,v])=>!v.startsWith('glassware-')).map(([k,v])=>[v,k])];   // categories and kit
+const IREC=d=>['Cocktails',...(d||[]),...R.map(r=>[ckId(r.name),r.name]),'Glassware',...IGL()];   // recipes; d = the recipe's own drawn picture
 // Icon picker sheet: {t:title, list:[[id,label]], cur, def (label of the no-choice button), set(id or undefined)}. Opens over a detail sheet and returns to it.
 let pk=null;
 const pickIcon=(t,list,cur,def,set)=>{pk={t,list,cur,def,set};drawSheet()};
@@ -409,7 +412,7 @@ function picker(){
   const done=id=>{pk.set(id);save();closePk()},s=h('div',{c:'sheet',role:'dialog','aria-modal':'true','aria-label':pk.t});
   s.append(h('div',{c:'ctr'},h('h2',{},pk.t),h('button',{c:'chip',onclick:closePk},'Close')),
     ...(pk.def?[h('div',{c:'row2'},h('button',{c:'chip',onclick:()=>done(undefined)},pk.def))]:[]),
-    h('div',{c:'pk'},...pk.list.map(([id,l])=>h('button',{c:id===pk.cur?'on':null,'aria-label':l,'aria-pressed':String(id===pk.cur),onclick:()=>done(id)},ico(id,40),l))));
+    h('div',{c:'pk'},...pk.list.map(e=>typeof e==='string'?h('h3',{},e):h('button',{c:e[0]===pk.cur?'on':null,'aria-label':e[1],'aria-pressed':String(e[0]===pk.cur),onclick:()=>done(e[0])},ico(e[0],40),e[1]))));
   return s;
 }
 const catPick=c=>pickIcon('Icon for '+c,ICAT(),S.ci[c],CATI[c]?'Default icon':'No icon',id=>{if(id)S.ci[c]=id;else delete S.ci[c]});
@@ -827,7 +830,7 @@ function savedCard(x){
       inMake(x)?h('button',{c:'chip',onclick:()=>{delete x.ing;save();render()}},'Remove from Make now')
         :h('button',{c:'chip',disabled:busy||strBusy?'':null,onclick:()=>structure(x)},busy?'Reading the recipe…':'Add to Make now'),
       h('button',{c:'chip',onclick:()=>{wr={x,name:x.name,text:x.text};render()}},'Edit'),
-      h('button',{c:'chip',onclick:()=>{const d=x.pic&&picId(x);pickIcon('Picture for '+x.name,d?[[d,x.name],...IREC()]:IREC(),x.ic||d,d?null:'Plain glass',id=>{if(id&&id!==d)x.ic=id;else delete x.ic})}},'Picture'),
+      h('button',{c:'chip',onclick:()=>{const d=x.pic&&picId(x);pickIcon('Picture for '+x.name,IREC(d&&[[d,x.name]]),x.ic||d,d?null:'Plain glass',id=>{if(id&&id!==d)x.ic=id;else delete x.ic})}},'Picture'),
       h('button',{c:'chip'+(dw[x.id]?' on':''),'aria-pressed':String(!!dw[x.id]),onclick:()=>{if(dw[x.id]&&!dw[x.id].busy){delete dw[x.id];render()}else drawOne(x)}},x.pic?'Redraw':'Draw it'),
       h('button',{c:'chip'+(rg[x.id]?' on':''),'aria-pressed':String(!!rg[x.id]),onclick:()=>{if(rg[x.id])delete rg[x.id];else rg[x.id]={note:'',draft:''};render()}},'Regenerate'),
       h('button',{c:'chip warn',onclick:()=>{if(delS!==x.id){delS=x.id;render();return}S.saved=S.saved.filter(y=>y!==x);delS=null;save();render()}},delS===x.id?'Tap again to delete':'Delete'),note));
