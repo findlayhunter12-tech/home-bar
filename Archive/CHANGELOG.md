@@ -2,6 +2,11 @@
 
 The working file is always `Home Bar.html` in the folder above. Before each change the previous version is copied here as `Home Bar v{N} {date} {note}.html`, so each archived file is the final state of that version. Those archived copies stay on the owner's PC and are not in the Git repository, because versions up to v18 carry a personal starting list; from v19 the Git history holds every version.
 
+## v37, 2026-12-30: Tidier Cocktails tab, shopping on the Bar
+- Running low and Buy next (with Share and Copy shopping list) moved from the Cocktails tab to the top of the Bar tab, where you mark what you have. Buy next updates as soon as you switch a bottle on or off.
+- Cocktails tab order is now Make now, My recipes, One ingredient away, Further away, so what you can make tonight comes first.
+- Every section heading on both tabs folds like the bottle categories (tap it, or Enter or Space), and the app remembers. "Open in My recipes" unfolds My recipes and scrolls to the recipe.
+
 ## v36, 2026-12-30: Drawn pictures for your own recipes
 - A saved recipe can get its own picture that looks like the drink: Gemini picks the glass, liquid colour, ice, top (foam, espresso crema or bubbles) and up to two garnishes from the icon pack, and the app assembles them the same way as the 57 built-in cocktails. Only listed parts and #rrggbb colours are accepted, so nothing else from Gemini reaches the page.
 - Draw it (or Redraw) on an opened recipe shows the picture in light and dark first, with Use this picture, Try again and Cancel.

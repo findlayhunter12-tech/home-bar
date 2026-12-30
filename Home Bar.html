@@ -91,7 +91,7 @@ a{color:var(--acc)}
 <div id="sheet"></div>
 <nav><button class="tab" data-t="stock"><svg class="ic" width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><use href="#ui-nav-bar"/></svg>Bar</button><button class="tab" data-t="cocktails"><svg class="ic" width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><use href="#ui-nav-cocktails"/></svg>Cocktails</button><button class="tab" data-t="ideas"><svg class="ic" width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><use href="#ui-nav-ideas"/></svg>Ideas</button><button class="tab" data-t="gear"><svg class="ic" width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><use href="#ui-nav-essentials"/></svg>Essentials</button><button class="tab" data-t="settings"><svg class="ic" width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><use href="#ui-nav-settings"/></svg>Settings</button></nav>
 <script>
-const VERSION='v36';
+const VERSION='v37';
 // ---------- Default data ----------
 // Starting list for a new install: [in stock, not in stock] per category. Deliberately generic and
 // all "not in stock" so you tick what you own (or restore a backup). Names match the recipe keys in R.
@@ -586,6 +586,23 @@ function review(){
   return c;
 }
 // ---------- Bar tab ----------
+// A section heading that folds, remembered in P.col under key k (the Bar categories use their own names there).
+const fold=(k,t,re)=>{const tg=()=>{P.col[k]=!P.col[k];store('homebar_prefs',P);re()};
+  return h('h3',{c:'cat',role:'button',tabindex:'0','aria-expanded':String(!P.col[k]),onclick:tg,onkeydown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tg()}}},h('div',{c:'hl'},t),h('span',{},P.col[k]?'▸ show':'▾'))};
+// Running low and Buy next, with the shopping list buttons. re redraws after a fold.
+function shopping(re){
+  const bn=buyNext(),low=S.items.filter(i=>i.s&&i.l),o=[];
+  if(low.length){o.push(fold('cx:low','Running low ('+low.length+')',re));
+    if(!P.col['cx:low'])low.forEach(i=>o.push(h('div',{c:'item'},h('button',{c:'nm','aria-label':'Details for '+i.n,onclick:()=>{det=i;drawSheet()}},i.n,h('span',{c:'chev'},'›')),h('span',{c:'tag low'},'low'))))}
+  if(bn.length){o.push(fold('cx:buy','Buy next ('+bn.length+')',re));
+    if(!P.col['cx:buy'])bn.forEach(c=>o.push(h('div',{c:'card'},h('div',{c:'ctr'},h('b',{},label(c.a)),h('span',{c:'badge ok'},'Unlocks '+c.full.length)),
+      h('div',{c:'need'},c.full.join(', ')+(c.closer.length?' · brings '+c.closer.length+' more a step closer':'')))))}
+  if(low.length||bn.length){
+    const note=h('span',{c:'sum'}),say=t=>{note.textContent=t};
+    const txt=()=>[low.length?'Running low:\n'+low.map(i=>'- '+i.n).join('\n'):'',bn.length?'Buy next:\n'+bn.map(c=>'- '+label(c.a)).join('\n'):''].filter(Boolean).join('\n\n');
+    o.push(h('div',{c:'row2'},canShare()?h('button',{c:'chip',onclick:()=>share(txt(),'Shopping list',say)},'Share shopping list'):null,h('button',{c:'chip',onclick:()=>copy(txt(),say)},'Copy shopping list'),note))}
+  return o;
+}
 function stock(){
   const w=h('div');
   const sum=h('div',{c:'sum'});
@@ -600,15 +617,16 @@ function stock(){
   }
   if(scanMsg)w.append(h('div',{c:'sum',style:'margin:8px 0'},scanMsg));
   if(rev)w.append(review());
-  const list=h('div');
+  const list=h('div'),shop=h('div');
   const si=h('input',{type:'search',placeholder:'Search your bar',value:q,'aria-label':'Search',oninput:e=>{q=e.target.value;renderList()}});
   const bar=h('div',{c:'row2'});
   const fok=i=>filter==='all'||(filter==='in'?!!i.s:filter==='out'?!i.s:filter==='af'?!!i.af:!!(i.s&&i.l));
   [['all','All'],['in','In stock'],['low','Low'],['out','Out'],['af','0%']].forEach(([f,l])=>bar.append(h('button',{c:'chip'+(filter===f?' on':''),'data-f':f,onclick:()=>{filter=f;renderList();bar.querySelectorAll('[data-f]').forEach(b=>b.classList.toggle('on',b.dataset.f===filter))}},l)));
   bar.append(h('button',{c:'chip'+(edit?' on':''),onclick:()=>{edit=!edit;ren=null;renMsg='';render()}},edit?'Done':'Edit'),
     h('button',{c:'chip',onclick:()=>{addH.scrollIntoView({behavior:'smooth'});nm.focus({preventScroll:true})}},'+ Add'));   // the add form is below a long list
-  w.append(si,bar,list);
+  w.append(shop,si,bar,list);
   function renderList(){
+    shop.replaceChildren(...shopping(renderList));
     const k=norm(q);const out=[];
     cats().forEach(c=>{
       const all=S.items.filter(i=>i.c===c);if(!all.length)return;
@@ -694,7 +712,7 @@ async function bulkNotes(all){
 // ---------- Item detail sheet ----------
 const usesOf=i=>allRecipes().map(r=>({r,m:r.ing.filter(a=>!have(a))})).filter(x=>x.r.ing.some(a=>a.some(k=>rx(k).test(i.n)))).sort((p,q)=>p.m.length-q.m.length);
 function closeDet(){det=null;gdet=null;pk=null;drawSheet();render()}
-const jumpSaved=x=>{det=null;gdet=null;tab='cocktails';openS=x.id;drawSheet();render();scrollTo(0,0)};
+const jumpSaved=x=>{det=null;gdet=null;tab='cocktails';openS=x.id;if(P.col['cx:mine']){delete P.col['cx:mine'];store('homebar_prefs',P)}drawSheet();render();const e=document.getElementById('sv-'+x.id);e?e.scrollIntoView():scrollTo(0,0)};
 // Category picker for the detail sheets: existing categories plus "New category…". Moving an item keeps
 // its notes, link and stock state (they hang off the item and its name, not the category).
 const gearCats=()=>[...new Set([...Object.keys(GEAR),...S.gear.map(g=>g.c)])];
@@ -820,7 +838,7 @@ function card(r,miss){
   return c;
 }
 function savedCard(x){
-  const o=openS===x.id,c=h('div',{c:'card'});
+  const o=openS===x.id,c=h('div',{c:'card',id:'sv-'+x.id});
   c.append(h('div',{c:'ct pic',onclick:()=>{openS=o?null:x.id;delS=null;render()}},ico(savIc(x),44),h('div',{},
     h('div',{c:'ctr'},h('b',{},x.name),inMake(x)?(m=>h('span',{c:m.length?'mut':'y'},m.length?'Need '+m.length:'Ready ✓'))(x.ing.filter(a=>!have(a))):h('span',{c:'mut'},o?'▾':'›')),
     h('div',{c:'need'},(x.src==='own'?'Your own recipe':x.src==='recipe'?'From How to make':'From Surprise me')+(x.extra?' · using '+x.extra:'')+' · '+new Date(x.t).toLocaleDateString()+(inMake(x)?' · in Make now':'')+(rateLine(x)?' · '+rateLine(x):'')))));
@@ -994,31 +1012,17 @@ function cocks(){
   const w=h('div');w.append(h('h1',{},'Cocktails'));
   if(wr&&wr.x&&!S.saved.includes(wr.x))wr=null;   // the recipe being edited went away (deleted, restore, reset)
   if(!stocked().length)w.append(h('div',{c:'sum'},'Mark what you have in the Bar tab and matches will show up here.'));
-  const bn=buyNext(),low=S.items.filter(i=>i.s&&i.l);
-  if(low.length){
-    w.append(h('h3',{},'Running low ('+low.length+')'));
-    low.forEach(i=>w.append(h('div',{c:'item'},h('button',{c:'nm','aria-label':'Details for '+i.n,onclick:()=>{det=i;drawSheet()}},i.n,h('span',{c:'chev'},'›')),h('span',{c:'tag low'},'low'))));
-  }
-  if(bn.length){
-    w.append(h('h3',{},'Buy next'));
-    bn.forEach(c=>w.append(h('div',{c:'card'},h('div',{c:'ctr'},h('b',{},label(c.a)),h('span',{c:'badge ok'},'Unlocks '+c.full.length)),
-      h('div',{c:'need'},c.full.join(', ')+(c.closer.length?' · brings '+c.closer.length+' more a step closer':'')))));
-  }
-  if(low.length||bn.length){
-    const note=h('span',{c:'sum'}),say=t=>{note.textContent=t};
-    const txt=()=>[low.length?'Running low:\n'+low.map(i=>'- '+i.n).join('\n'):'',bn.length?'Buy next:\n'+bn.map(c=>'- '+label(c.a)).join('\n'):''].filter(Boolean).join('\n\n');
-    w.append(h('div',{c:'row2'},canShare()?h('button',{c:'chip',onclick:()=>share(txt(),'Shopping list',say)},'Share shopping list'):null,h('button',{c:'chip',onclick:()=>copy(txt(),say)},'Copy shopping list'),note));
-  }
-  w.append(h('h3',{},'My recipes'+(S.saved.length?' ('+S.saved.length+')':'')),
-    wr&&!wr.x?writeCard():h('div',{c:'row2',style:'margin-top:0'},h('button',{c:'chip',onclick:()=>{wr={name:'',text:''};render()}},'Write your own recipe'),
+  const rows=allRecipes().map(r=>({r,m:r.ing.filter(a=>!have(a))}));
+  const grp=(t,f,k)=>{const g=rows.filter(f).sort((p,q)=>p.m.length-q.m.length);if(!g.length)return;
+    w.append(fold(k,t+' ('+g.length+')',render));if(!P.col[k])g.forEach(x=>w.append(card(x.r,x.m)))};
+  grp('Make now',x=>x.m.length===0,'cx:now');
+  w.append(fold('cx:mine','My recipes'+(S.saved.length?' ('+S.saved.length+')':''),render));
+  if(!P.col['cx:mine'])w.append(wr&&!wr.x?writeCard():h('div',{c:'row2',style:'margin-top:0'},h('button',{c:'chip',onclick:()=>{wr={name:'',text:''};render()}},'Write your own recipe'),
       dAll&&dAll.total?h('button',{c:'chip warn',onclick:()=>{dAll.stop=true}},'Stop drawing'):undrawn().length?h('button',{c:'chip',onclick:()=>{dAll=null;drawAll()}},'Draw pictures ('+undrawn().length+')'):null),
     dAll?h('div',{c:'sum'},dAll.total?'Drawing pictures… '+dAll.done+' of '+dAll.total:dAll.msg):'');
-  S.saved.forEach(x=>w.append(wr&&wr.x===x?writeCard():savedCard(x)));
-  const rows=allRecipes().map(r=>({r,m:r.ing.filter(a=>!have(a))}));
-  [['Make now',x=>x.m.length===0],['One ingredient away',x=>x.m.length===1],['Further away',x=>x.m.length>1]].forEach(([t,f])=>{
-    const g=rows.filter(f).sort((p,q)=>p.m.length-q.m.length);if(!g.length)return;
-    w.append(h('h3',{},t+' ('+g.length+')'));g.forEach(x=>w.append(card(x.r,x.m)));
-  });
+  if(!P.col['cx:mine'])S.saved.forEach(x=>w.append(wr&&wr.x===x?writeCard():savedCard(x)));
+  grp('One ingredient away',x=>x.m.length===1,'cx:one');
+  grp('Further away',x=>x.m.length>1,'cx:far');
   return w;
 }
 // ---------- Ideas tab ----------
