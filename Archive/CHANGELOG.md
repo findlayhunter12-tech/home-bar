@@ -8,6 +8,7 @@ The working file is always `Home Bar.html` in the folder above. Before each chan
 - Shared: stock, essentials, recipes, ratings and comments, notes, icons and cached Gemini answers. Not shared: the Gemini key, theme and folded sections.
 - Changes merge entry by entry and field by field. If both rewrite the same recipe, the other text goes under Versions. Changes made offline are sent later. A change from the other phone never redraws the screen while you are typing.
 - Shared entries go through the same checks as a restored backup. Reset everything says so when it would change the shared bar for everyone, and restoring a backup first lists what would be removed, changed back and added, with a chance to export the current bar or cancel.
+- Fix: restoring a backup now also brings back the "Draw a picture for each new saved recipe" switch.
 
 ## v37, 2026-12-30: Tidier Cocktails tab, shopping on the Bar
 - Running low and Buy next (with Share and Copy shopping list) moved from the Cocktails tab to the top of the Bar tab, where you mark what you have. Buy next updates as soon as you switch a bottle on or off.

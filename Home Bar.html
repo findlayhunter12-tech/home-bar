@@ -1358,7 +1358,7 @@ function settings(){
       if(AI.ideas){mood=AI.ideas.mood;style=AI.ideas.style;extra=AI.ideas.extra;base=AI.ideas.base}
       store('homebar_ai',AI);
       const n=Object.keys(AI.notes).length,r=Object.keys(AI.rec).length,k=Object.keys(AI.gear).length;more=', '+n+' tasting note'+(n===1?'':'s')+(k?', '+k+' kit tip'+(k===1?'':'s'):'')+' and '+r+' cached recipe'+(r===1?'':'s')}
-    if(d.prefs){const p=obj(d.prefs);if(['auto','light','dark'].includes(p.theme))P.theme=p.theme;P.col=obj(p.col);applyTheme()}
+    if(d.prefs){const p=obj(d.prefs);if(['auto','light','dark'].includes(p.theme))P.theme=p.theme;P.col=obj(p.col);if(typeof p.autoPic==='boolean')P.autoPic=p.autoPic;applyTheme()}
     P.lastBk=Date.now();P.chg=0;P.bkLater=0;store('homebar_prefs',P);   // the file just restored is itself a backup of this state
     bkMsg='Restored '+S.items.length+' items, '+S.gear.length+' essentials, '+saved.length+' saved recipe'+(saved.length===1?'':'s')+more+'.';render()}catch(e){say('That does not look like a Home Bar backup.')}};
   const bkl=h('div',{c:'sum'});
