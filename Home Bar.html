@@ -827,7 +827,7 @@ function savedCard(x){
       inMake(x)?h('button',{c:'chip',onclick:()=>{delete x.ing;save();render()}},'Remove from Make now')
         :h('button',{c:'chip',disabled:busy||strBusy?'':null,onclick:()=>structure(x)},busy?'Reading the recipe…':'Add to Make now'),
       h('button',{c:'chip',onclick:()=>{wr={x,name:x.name,text:x.text};render()}},'Edit'),
-      h('button',{c:'chip',onclick:()=>{const d=x.pic&&picId(x);pickIcon('Picture for '+x.name,d?[[d,'Drawn picture'],...IREC()]:IREC(),x.ic||d,d?null:'Plain glass',id=>{if(id&&id!==d)x.ic=id;else delete x.ic})}},'Picture'),
+      h('button',{c:'chip',onclick:()=>{const d=x.pic&&picId(x);pickIcon('Picture for '+x.name,d?[[d,x.name],...IREC()]:IREC(),x.ic||d,d?null:'Plain glass',id=>{if(id&&id!==d)x.ic=id;else delete x.ic})}},'Picture'),
       h('button',{c:'chip'+(dw[x.id]?' on':''),'aria-pressed':String(!!dw[x.id]),onclick:()=>{if(dw[x.id]&&!dw[x.id].busy){delete dw[x.id];render()}else drawOne(x)}},x.pic?'Redraw':'Draw it'),
       h('button',{c:'chip'+(rg[x.id]?' on':''),'aria-pressed':String(!!rg[x.id]),onclick:()=>{if(rg[x.id])delete rg[x.id];else rg[x.id]={note:'',draft:''};render()}},'Regenerate'),
       h('button',{c:'chip warn',onclick:()=>{if(delS!==x.id){delS=x.id;render();return}S.saved=S.saved.filter(y=>y!==x);delS=null;save();render()}},delS===x.id?'Tap again to delete':'Delete'),note));
