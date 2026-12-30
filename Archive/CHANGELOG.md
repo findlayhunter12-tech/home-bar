@@ -2,6 +2,14 @@
 
 The working file is always `Home Bar.html` in the folder above. Before each change the previous version is copied here as `Home Bar v{N} {date} {note}.html`, so each archived file is the final state of that version. Those archived copies stay on the owner's PC and are not in the Git repository, because versions up to v18 carry a personal starting list; from v19 the Git history holds every version.
 
+## v30, 2026-12-30: Icons and drink pictures
+- Drawn icons replace the emojis on the bottom tabs, and every built-in Bar and Essentials category has its own icon in its heading.
+- Each of the 21 built-in Essentials items has a picture, and so do the Mood and Style chips on Ideas.
+- Each of the 57 built-in cocktails has a small picture of the drink: its glass, its colour, its ice and its garnish. Saved recipes show a plain glass.
+- Pick your own: in Edit mode on the Bar or Essentials tab, the Icon button on a category heading picks its icon (handy for categories you made). An Essentials item's sheet has Change picture, and an opened saved recipe has Picture, which offers any of the 57 drinks or a glass.
+- Icons follow light and dark mode. Your picks go into backups. Older backups restore as before, with the default icons.
+- Not built yet: having Gemini draw an icon for your own items.
+
 ## v29, 2026-12-14: Sheets fit the screen, Back closes them
 - Fix: after a Chrome for Android update, a long bottle or Essentials sheet could run past the top of the screen, hiding its Close button. Sheets are now capped to the part of the screen you can actually see, and the title row with Close stays pinned at the top while you scroll inside the sheet.
 - The phone's Back button or gesture now closes whatever is open (a bottle or Essentials sheet, the Copy by hand box, or an opened cocktail card) one at a time, instead of leaving the app. With nothing open, Back works as before.
