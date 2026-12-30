@@ -91,7 +91,7 @@ a{color:var(--acc)}
 <div id="sheet"></div>
 <nav><button class="tab" data-t="stock"><svg class="ic" width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><use href="#ui-nav-bar"/></svg>Bar</button><button class="tab" data-t="cocktails"><svg class="ic" width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><use href="#ui-nav-cocktails"/></svg>Cocktails</button><button class="tab" data-t="ideas"><svg class="ic" width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><use href="#ui-nav-ideas"/></svg>Ideas</button><button class="tab" data-t="gear"><svg class="ic" width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><use href="#ui-nav-essentials"/></svg>Essentials</button><button class="tab" data-t="settings"><svg class="ic" width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><use href="#ui-nav-settings"/></svg>Settings</button></nav>
 <script>
-const VERSION='v37';
+const VERSION='v38';
 // ---------- Default data ----------
 // Starting list for a new install: [in stock, not in stock] per category. Deliberately generic and
 // all "not in stock" so you tick what you own (or restore a backup). Names match the recipe keys in R.
@@ -185,7 +185,8 @@ const GEAR={
 ["Shot glass","Measuring in a pinch, and shots"]]};
 // ---------- Storage ----------
 function load(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?Object.assign(d,v):d}catch(e){return d}}
-function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+let shHook=()=>{};   // set by the Shared bar section: a saved change is also sent to the shared bar
+function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(k==='homebar2'||k==='homebar_ai')shHook()}
 function seedGear(){const g=[];for(const c in GEAR)GEAR[c].forEach(([n,w])=>g.push({n,c,w,s:0}));return g}
 // Alcohol-free products carry af:1 and live in the category of the drink they replace (an alcohol-free gin sits in Gin).
 // They count in cocktail matching like the real thing; lists show a 0% tag and prompts call them alcohol-free.
@@ -512,13 +513,14 @@ function bkDue(){
 function bkDone(){P.lastBk=Date.now();P.chg=0;P.bkLater=0;store('homebar_prefs',P)}
 // Export: share sheet where the browser supports sharing files (Android at a file:// or https address: send straight to OneDrive),
 // otherwise a plain download (incl. content:// pages opened from a file manager, which are not secure contexts). Never includes the key.
-async function exportBackup(say){
-  const data=JSON.stringify({app:'Home Bar',v:VERSION,t:Date.now(),items:S.items,gear:S.gear,saved:S.saved,rt:S.rt,ci:S.ci,ai:AI,prefs:P},null,1),name='home-bar-backup-'+new Date().toISOString().slice(0,10)+'.json';
+const bkText=()=>JSON.stringify({app:'Home Bar',v:VERSION,t:Date.now(),items:S.items,gear:S.gear,saved:S.saved,rt:S.rt,ci:S.ci,ai:AI,prefs:P},null,1);
+async function exportBackup(say,old){   // old: an earlier backup text to hand over instead (does not count as a new backup)
+  const data=old||bkText(),done=()=>{if(!old)bkDone()},name='home-bar-backup-'+new Date().toISOString().slice(0,10)+'.json';
   try{if(navigator.share&&navigator.canShare&&typeof File==='function'){const f=new File([data],name,{type:'application/json'});
-    if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Home Bar backup'});bkDone();say('Backup shared.');return}}}
+    if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Home Bar backup'});done();say('Backup shared.');return}}}
   catch(e){if(e&&e.name==='AbortError'){say('Share cancelled.');return}}
   try{const b=new Blob([data],{type:'application/json'}),u=URL.createObjectURL(b),a=h('a',{href:u,download:name});
-    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);bkDone();say('Backup downloaded.')}catch(e){say('Could not save the file.')}
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);done();say('Backup downloaded.')}catch(e){say('Could not save the file.')}
 }
 // ---------- Photo scan ----------
 async function shrink(f){
@@ -611,7 +613,7 @@ function stock(){
   if(bkDue()){   // gentle reminder: data lives only in this browser
     const bk=h('div',{c:'card'}),bnote=h('span',{c:'sum'}),bsay=t=>{bnote.textContent=t};
     bk.append(h('div',{c:'ctr'},h('b',{},'Back up your bar?'),h('button',{c:'chip',onclick:()=>{P.bkLater=Date.now();store('homebar_prefs',P);render()}},'Later')),
-      h('div',{c:'need'},(P.lastBk?'Last backup '+ago(P.lastBk)+' and things have changed since.':'No backup yet.')+' Everything is stored only in this browser.'),
+      h('div',{c:'need'},(P.lastBk?'Last backup '+ago(P.lastBk)+' and things have changed since.':'No backup yet.')+(shOn()?'':' Everything is stored only in this browser.')),
       h('div',{c:'row2'},h('button',{c:'btn',onclick:()=>exportBackup(t=>{bsay(t);if(!bkDue())setTimeout(render,1200)})},'Export backup'),bnote));
     w.append(bk);
   }
@@ -651,7 +653,7 @@ function stock(){
   renderList();
   // Add an item
   const addH=h('h3',{},'Add an item');w.append(addH);
-  const nm=h('input',{placeholder:'Item, e.g. Mezcal',style:'flex:1 1 100%'});
+  const nm=h('input',{'data-hold':'',placeholder:'Item, e.g. Mezcal',style:'flex:1 1 100%'});
   const sel=h('select',{style:'flex:1'},...cats().map(c=>h('option',{value:c},c)),h('option',{value:'__new'},'New category…'));
   const nc=h('input',{placeholder:'New category name',style:'flex:1 1 100%;display:none'});
   sel.onchange=()=>{nc.style.display=sel.value==='__new'?'':'none';if(sel.value==='__new')nc.focus()};
@@ -1107,7 +1109,7 @@ function gear(){
   });
   if(!shown)w.append(h('div',{c:'empty'},gf==='out'?'Nothing missing. Your kit is complete.':'Nothing to show here.'));
   w.append(h('h3',{},'Add to the list'));
-  const nm=h('input',{placeholder:'Item, e.g. Lewis bag',style:'flex:1 1 100%'});
+  const nm=h('input',{'data-hold':'',placeholder:'Item, e.g. Lewis bag',style:'flex:1 1 100%'});
   const wy=h('input',{placeholder:'What it is for (optional)',style:'flex:1 1 100%'});
   const sel=h('select',{style:'flex:1'},...gcats.map(c=>h('option',{value:c},c)),h('option',{value:'__new'},'New category…'));
   const nc=h('input',{placeholder:'New category name',style:'flex:1 1 100%;display:none'});
@@ -1117,6 +1119,187 @@ function gear(){
   w.append(h('div',{c:'row2'},nm,wy,sel,nc,h('button',{c:'btn',onclick:add},'Add')));
   return w;
 }
+// ---------- Checks for data from outside (a restored backup, the shared bar) ----------
+const str=v=>typeof v==='string'&&v.trim()?v:undefined,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
+const qaOf=v=>{const l=Array.isArray(v)?v.filter(e=>e&&typeof e.q==='string'&&typeof e.a==='string').map(e=>({q:e.q,a:e.a,d:str(e.d),t:+e.t||Date.now()})):[];return l.length?l:undefined};
+function clean(d){
+  const gear=Array.isArray(d.gear)?d.gear.filter(g=>g&&typeof g.n==='string').map(g=>({n:g.n,c:typeof g.c==='string'?g.c:'Equipment',w:g.w?String(g.w):undefined,s:g.s?1:0,u:g.u?1:undefined,note:str(g.note),ic:ICOK(g.ic)})):[];
+  const ingOf=v=>{if(!Array.isArray(v))return undefined;const g=v.map(a=>Array.isArray(a)?a.filter(o=>typeof o==='string'&&o.trim()).slice(0,3):[]).filter(a=>a.length).slice(0,12);return g.length?g:undefined};
+  const histOf=v=>{const l=Array.isArray(v)?v.filter(e=>e&&typeof e.text==='string'&&e.text.trim()).map(e=>({text:e.text,src:VSL[e.src]?e.src:'original',t:+e.t||Date.now()})):[];return l.length?l:undefined};
+  const rate=v=>{const o={},n=+v.st;if(Number.isInteger(n)&&n>=1&&n<=5)o.st=n;if(str(v.note))o.note=v.note;return o};
+  const saved=Array.isArray(d.saved)?d.saved.filter(x=>x&&typeof x.name==='string'&&typeof x.text==='string').map(x=>({id:String(x.id||uid()),name:x.name,text:x.text,src:['recipe','own'].includes(x.src)?x.src:'ideas',extra:str(x.extra),ing:ingOf(x.ing),t:+x.t||Date.now(),ic:ICOK(x.ic),hist:histOf(x.hist),qa:qaOf(x.qa),vs:VSL[x.vs]?x.vs:undefined,vt:+x.vt||undefined,pic:picOk(x.pic)||undefined,rp:x.rp&&x.pic?1:undefined,...rate(x)})):[];
+  const rt=Object.fromEntries(Object.entries(obj(d.rt)).map(([k,v])=>[k,rate(obj(v))]).filter(([k,v])=>v.st||v.note));
+  const ci=Object.fromEntries(Object.entries(obj(d.ci)).filter(([k,v])=>ICOK(v)));
+  const url=v=>typeof v==='string'&&/^https?:\/\//i.test(v.trim())?v.trim():undefined;
+  return {items:(Array.isArray(d.items)?d.items:[]).filter(i=>i&&typeof i.n==='string'&&typeof i.c==='string').map(i=>({n:i.n,c:i.c,s:i.s?1:0,u:i.u?1:undefined,l:i.s&&i.l?1:undefined,af:i.af?1:undefined,note:str(i.note),url:url(i.url)})),gear,saved,rt,ci}}
+function cleanAI(a){
+  const rec=Object.fromEntries(Object.entries(obj(a.rec)).filter(([k,v])=>typeof v==='string'));
+  const nmap=o=>Object.fromEntries(Object.entries(obj(o)).filter(([k,v])=>v&&typeof v.text==='string').map(([k,v])=>[k,{text:v.text,t:+v.t||Date.now()}]));
+  const id=obj(a.ideas);const ideas=typeof id.text==='string'?{text:id.text,mood:str(id.mood)||'Anything',style:str(id.style)||'Any',extra:str(id.extra)||'',base:str(id.base)||'',t:+id.t||Date.now(),qa:qaOf(id.qa)}:null;
+  return {rec,notes:nmap(a.notes),gear:nmap(a.gear),ideas}}
+// ---------- Shared bar ----------
+// Optional: two or more phones share one bar through a private Firestore database that the owner sets up (see README). Nothing
+// here runs or loads until a project is connected in Settings. Each entry (bottle, essential, recipe, rating, note...) is one
+// document bars/main/e/{key} = {k:key, v:JSON text, or null once deleted}. shB is what the shared bar held when last seen, so
+// anything that differs from it is a local change still to send; that also covers changes made offline.
+const SHC='homebar_share',SHB='homebar_base',SHO='homebar_presync',SHV='13.5.1';
+const shRead=k=>{try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?v:null}catch(e){return null}};
+// The four details that identify a Firebase project, checked; null if incomplete. They are identifiers, not secrets: the database rules do the protecting.
+function shConf(c){
+  const ok={apiKey:/^[\w-]{20,80}$/,authDomain:/^[a-z0-9-]+\.(firebaseapp\.com|web\.app)$/,projectId:/^[a-z0-9-]{4,40}$/,appId:/^[\w:]{10,100}$/},o={};
+  for(const k in ok){if(!c||typeof c[k]!=='string'||!ok[k].test(c[k]))return null;o[k]=c[k]}return o}
+// Reads the firebaseConfig block copied from the Firebase console, plain JSON, or an invite link.
+function shParse(t){
+  const m=/#join=([\w-]+)/.exec(t);if(m){try{return shConf(JSON.parse(atob(m[1].replace(/-/g,'+').replace(/_/g,'/'))))}catch(e){return null}}
+  const o={};['apiKey','authDomain','projectId','appId'].forEach(k=>{const x=new RegExp(k+'["\']?\\s*:\\s*["\']([^"\']+)["\']').exec(t);if(x)o[k]=x[1]});return shConf(o)}
+const shLink=()=>location.href.split('#')[0].split('?')[0]+'#join='+btoa(JSON.stringify(shC)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+let shC=shConf(shRead(SHC)),shB=shC&&shRead(SHB),shInv=null,shAsk='',shMsg='',shErr='';
+let shF=null,shUser=null,shRem=null,shLive=false,shBusy=false,shOff=null,shT=0,shRT=0,shLoading=false;
+// One JSON text per value, with sorted fields and no empty ones, so equal things compare equal on every phone.
+const shJ=v=>JSON.stringify(v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).filter(([k,x])=>x!==undefined&&!(Array.isArray(x)&&!x.length)).sort(([a],[b])=>a<b?-1:1)):v);
+const shNames=(p,l)=>{const n={};return l.map(o=>{const k=p+o.n;n[k]=(n[k]||0)+1;return [n[k]>1?k+'#'+n[k]:k,o]})};   // two entries with one name stay two
+const shSets=()=>({r:S.rt,c:S.ci,ar:AI.rec,an:AI.notes,ag:AI.gear});
+const shEnts=()=>[...shNames('i:',S.items),...shNames('g:',S.gear),...S.saved.map(x=>['s:'+x.id,x]),...Object.entries(shSets()).flatMap(([p,o])=>Object.entries(o).map(([k,v])=>[p+':'+k,v])),...(AI.ideas?[['ideas:',AI.ideas]]:[])];
+const shFlat=()=>Object.fromEntries(shEnts().map(([k,v])=>[k,shJ(v)]));
+// Three-way merge of one entry: b = last shared text, l = this phone, r = shared bar now (null = not there). Field by field, so two
+// people changing different things about one entry both keep their change. The same field on both sides: this phone's wins.
+function shMerge(k,b,l,r){
+  if(l===r||l===b)return r;if(r===b)return l;
+  if(l===null)return r;if(r===null)return l;   // deleted on one side, changed on the other: the change wins
+  const L=JSON.parse(l),R=JSON.parse(r),B=(b&&JSON.parse(b))||{},is=o=>o&&typeof o==='object'&&!Array.isArray(o),j=JSON.stringify;
+  if(!is(L)||!is(R))return l;
+  if(k==='ideas:'&&L.text!==R.text)return L.t>=R.t?l:r;   // two different sets of ideas: the newer one
+  const o={};new Set([...Object.keys(L),...Object.keys(R)]).forEach(f=>{const x=j(L[f]),y=j(R[f]),z=j(B[f]);
+    o[f]=x===y||x===z?R[f]:y===z?L[f]:(f==='qa'||f==='hist')&&Array.isArray(L[f])&&Array.isArray(R[f])
+      ?[...L[f],...R[f].filter(e=>!L[f].some(q=>j(q)===j(e)))].sort((p,q)=>f==='qa'?p.t-q.t:q.t-p.t):L[f]});
+  if(k.startsWith('s:')&&L.text!==R.text&&L.text!==B.text&&R.text!==B.text)   // both rewrote the recipe: the other text goes under Versions
+    o.hist=[{text:R.text,src:VSL[R.vs]?R.vs:'edited',t:R.vt||Date.now()},...(o.hist||[])];
+  return shJ(o)}
+// Puts one shared entry on this phone, through the same checks as a restored backup. False if it is not usable.
+function shPut(k,raw){
+  const p=k.slice(0,k.indexOf(':')),n=k.slice(p.length+1),L={i:'items',g:'gear',s:'saved'}[p];let v=null;
+  if(raw!==null){
+    try{v=JSON.parse(raw)}catch(e){return false}
+    if(L)v=clean({[L]:[v]})[L][0];else if(p==='r')v=clean({rt:{[n]:v}}).rt[n];else if(p==='c')v=clean({ci:{[n]:v}}).ci[n];
+    else if(p==='ideas')v=cleanAI({ideas:v}).ideas;else if(shSets()[p]){const f={ar:'rec',an:'notes',ag:'gear'}[p];v=cleanAI({[f]:{[n]:v}})[f][n]}else v=null;
+    if(!v||(p==='s'&&v.id!==n))return false}
+  // Existing objects are changed in place: open sheets, forms and running Gemini calls hold on to them.
+  const patch=(o,v)=>{for(const f in o)if(v[f]===undefined&&!((f==='qa'||f==='hist')&&Array.isArray(o[f])&&!o[f].length))delete o[f];
+    for(const f in v)if(v[f]!==undefined){if(Array.isArray(o[f])&&(f==='qa'||f==='hist'))o[f].splice(0,o[f].length,...v[f]);else o[f]=v[f]}};
+  if(L){const e=shEnts().find(x=>x[0]===k),o=e&&e[1];
+    if(!v){if(o)S[L]=S[L].filter(x=>x!==o)}else if(o)patch(o,v);else{S[L].push(v);if(p==='s')S.saved.sort((a,b)=>b.t-a.t)}}
+  else if(p==='ideas'){if(v&&AI.ideas)patch(AI.ideas,v);else AI.ideas=v}
+  else{const m=shSets()[p];if(!m)return false;if(!v)delete m[n];else if(m[n]&&typeof v==='object')patch(m[n],v);else m[n]=v}
+  return true}
+// Takes in shared entries [[key,text or null]]: merge, show, remember. Unusable ones are left alone in the shared bar.
+function shTake(list){
+  const cur=shFlat();let n=0;
+  list.forEach(([k,r])=>{const b=shB[k]===undefined?null:shB[k],l=cur[k]===undefined?null:cur[k],v=shMerge(k,b,l,r);
+    if(v!==l){if(!shPut(k,v))return;n++}
+    if(r===null)delete shB[k];else shB[k]=r});
+  if(n)shSave();
+  try{localStorage.setItem(SHB,JSON.stringify(shB))}catch(e){}   // after the data: the other way round, a crash could look like a local change
+  if(n)shRedraw()}
+function shSave(){S.t=Date.now();showPics();store('homebar2',S);store('homebar_ai',AI);if(det&&!S.items.includes(det))det=null;if(gdet&&!S.gear.includes(gdet))gdet=null}
+// Redraw for a change from the other phone, but never under someone typing or while an answer is coming in.
+function shRedraw(){
+  clearTimeout(shRT);const a=document.activeElement;
+  if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||document.querySelector('button.btn[disabled]')||[...document.querySelectorAll('[data-hold]')].some(e=>e.value)){shRT=setTimeout(shRedraw,1000);return}
+  if(tab!=='settings')render();
+  if(!pk){const s=$('.sheet'),y=s?s.scrollTop:0;drawSheet();if($('.sheet'))$('.sheet').scrollTop=y}}
+const shDiff=()=>{const c=shFlat();return [...new Set([...Object.keys(c),...Object.keys(shB)])].filter(k=>c[k]!==shB[k])};
+// Called by store() after every change.
+shHook=()=>{if(!shC||!shB)return;clearTimeout(shT);shT=setTimeout(shPush,800)};
+const shRef=k=>shF.doc(shF.db,'bars','main','e',encodeURIComponent(k));
+// Sends local changes. Each write re-reads the shared entry first (a transaction), so a change made there meanwhile is merged, not
+// overwritten. shB moves on only when the listener brings the result back, so nothing counts as sent before it is.
+async function shPush(){
+  if(!shB||!shUser||!shLive||shBusy)return;
+  const ks=shDiff();if(!ks.length){shDraw();return}
+  shBusy=true;shDraw();let again=0;
+  try{
+    for(let i=0;i<ks.length;i+=100){const part=ks.slice(i,i+100),cur=shFlat();
+      await shF.runTransaction(shF.db,async tx=>{
+        const ds=await Promise.all(part.map(k=>tx.get(shRef(k))));
+        part.forEach((k,j)=>{const b=shB[k]===undefined?null:shB[k],r=ds[j].exists()?shVal(ds[j].data()):null,v=shMerge(k,ds[j].exists()?b:null,cur[k]===undefined?null:cur[k],r);
+          if(v!==r)tx.set(shRef(k),{k,v})})})}
+    shErr='';again=shDiff().length?1500:0}
+  catch(e){shErr=shWhy(e);again=30000}
+  shBusy=false;shDraw();
+  if(again){clearTimeout(shT);shT=setTimeout(shPush,again)}}
+const shVal=d=>typeof d.v==='string'?d.v:null;
+function shWhy(e){const c=String(e&&e.code||'');
+  return /permission-denied/.test(c)?'This Google account is not on the list for this shared bar.':/unavailable|network|offline|deadline/.test(c)||navigator.onLine===false?'Offline. Changes are kept here and sent when you are back online.'
+    :/resource-exhausted/.test(c)?'The free daily limit of the shared bar is used up. Changes are kept here and sent later.':/unauthorized-domain/.test(c)?'This web address is not allowed yet: add '+location.hostname+' under Authorized domains in Firebase.'
+    :/popup-blocked/.test(c)?'The browser blocked the Google window. Allow pop-ups for this page and try again.':/popup-closed|cancelled-popup/.test(c)?'Sign-in was closed before it finished.':'Something went wrong with the shared bar ('+(c||'unknown')+').'}
+// Firebase's code comes from Google, only once a project is connected.
+async function shStart(){
+  if(!shC||shF||shLoading||!/^http/.test(location.protocol))return;
+  shLoading=true;shDraw();
+  try{const u='https://www.gstatic.com/firebasejs/'+SHV+'/firebase-',[a,au,fs]=await Promise.all(['app','auth','firestore'].map(m=>import(u+m+'.js')));
+    if(!shC)return;
+    const app=a.initializeApp(shC);shF={...a,...au,...fs,app,auth:au.getAuth(app),db:fs.getFirestore(app)};shErr='';
+    shF.onAuthStateChanged(shF.auth,x=>{shUser=x;shListen()})}
+  catch(e){shF=null;shErr='Could not load the sharing code. Changes are kept here; it tries again when you are online.'}
+  finally{shLoading=false;shDraw()}}
+function shListen(){
+  if(shOff)shOff();shOff=null;shLive=false;shRem=null;
+  if(shUser)shOff=shF.onSnapshot(shF.collection(shF.db,'bars','main','e'),{includeMetadataChanges:true},s=>{
+    if(!s.metadata.fromCache&&!shLive){shLive=true;shErr=''}else if(s.metadata.fromCache)shLive=false;
+    if(shB){const l=s.docChanges().filter(c=>c.type!=='removed').map(c=>c.doc.data()).filter(d=>typeof d.k==='string').map(d=>[d.k,shVal(d)]);if(l.length)shTake(l);shHook()}
+    else if(shLive){shRem={};s.docs.forEach(d=>{const x=d.data();if(typeof x.k==='string'&&shVal(x)!==null)shRem[x.k]=x.v})}
+    shDraw()},e=>{shLive=false;shErr=shWhy(e);shDraw()});
+  shDraw()}
+addEventListener('online',()=>{shStart();if(shF&&shUser&&!shLive)shListen();else shHook()});
+// First connection: this phone's own bar is kept aside before anything is replaced or merged.
+function shAside(){try{localStorage.setItem(SHO,bkText());return true}catch(e){shErr='No room to keep a copy of this bar first, so nothing was changed. Export a backup, then free some space.';shDraw();return false}}
+function shFirst(){if(!shRem||shB||!shAside())return;shB={};try{localStorage.setItem(SHB,'{}')}catch(e){}shPush()}
+function shJoin(){
+  if(!shRem||shB||!shAside())return;
+  const rem=shRem;Object.keys(shFlat()).reverse().forEach(k=>{if(rem[k]===undefined)shPut(k,null)});   // reverse: "X#2" goes before "X"
+  shB={};Object.entries(rem).forEach(([k,v])=>{if(shPut(k,v))shB[k]=v});
+  shSave();try{localStorage.setItem(SHB,JSON.stringify(shB))}catch(e){}
+  shMsg='This phone now shows the shared bar.';shListen();render()}
+function shConnect(c){shStop();shC=c;store(SHC,c);shInv=null;shMsg='';shStart();shDraw()}
+function shStop(){
+  if(shOff)shOff();if(shF){const f=shF;f.signOut(f.auth).catch(()=>{}).then(()=>f.deleteApp&&f.deleteApp(f.app)).catch(()=>{})}
+  clearTimeout(shT);shOff=shF=shUser=shRem=shB=shC=null;shLive=false;shErr='';shAsk='';[SHC,SHB].forEach(k=>localStorage.removeItem(k))}
+const shOn=()=>!!(shC&&shB);
+const shCount=f=>{const n=p=>Object.keys(f).filter(k=>k.startsWith(p)).length,i=n('i:'),s=n('s:');return i+' item'+(i===1?'':'s')+' and '+s+' saved recipe'+(s===1?'':'s')};
+function shState(){
+  if(shErr)return shErr;if(shLoading)return 'Connecting…';if(!shF)return 'Not connected yet.';if(!shUser)return 'Not signed in. This phone keeps its own copy until you sign in.';
+  if(!shLive)return shB?'Offline or connecting. Changes are kept here and sent when you are back online.':'Looking at the shared bar…';
+  if(!shB)return '';const n=shDiff().length;return n?'Sending '+n+' change'+(n===1?'':'s')+'…':'Up to date. Changes reach the other phone within seconds.'}
+function shDraw(){const e=$('#shbox');if(e&&!(document.activeElement&&e.contains(document.activeElement)&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)))e.replaceWith(shBox())}
+function shBox(){
+  const w=h('div',{id:'shbox'}),p=t=>h('div',{c:'sum'},t),note=h('span',{c:'sum'}),say=t=>{note.textContent=t},b=(t,f,c)=>h('button',{c:c||'chip',onclick:f},t);
+  w.append(h('h3',{},'Shared bar'));
+  if(!/^http/.test(location.protocol)){w.append(p('Sharing needs the web version of the app. It does not work from a downloaded file.'));return w}
+  if(shInv){w.append(h('div',{c:'card'},h('b',{},'Join the shared bar "'+shInv.projectId+'"?'),
+    p('Only join if you know who sent you this link. You sign in with Google next, and choose what happens to this phone\'s own list after that.'+(shC?' It replaces the shared bar you are connected to now.':'')),
+    h('div',{c:'row2'},b('Join',()=>shConnect(shInv),'btn'),b('Not now',()=>{shInv=null;shDraw()}))));return w}
+  if(!shC){const ta=h('textarea',{rows:'3','aria-label':'Invite link or Firebase config',placeholder:'Paste an invite link, or the firebaseConfig from your own Firebase project'});
+    w.append(p('Share this bar with someone, so you both see and change the same lists, recipes, ratings and notes. It needs a free, private Firebase project that one of you sets up; the README explains how. Your Gemini key is never shared.'),ta,
+      h('div',{c:'row2'},b('Connect',()=>{const c=shParse(ta.value);if(c){ta.blur();shConnect(c)}else say('That is not a complete invite link or Firebase config.')}),note));return w}
+  w.append(p(shC.projectId+(shUser?' · signed in as '+shUser.email:'')));const st=shState();if(st)w.append(p(st));if(shMsg)w.append(p(shMsg));
+  const r=h('div',{c:'row2'});
+  if(shF&&!shUser)r.append(b('Sign in with Google',()=>{shErr='';const g=new shF.GoogleAuthProvider();g.setCustomParameters({prompt:'select_account'});shF.signInWithPopup(shF.auth,g).catch(e=>{shErr=shWhy(e);shDraw()})},'btn'));
+  if(shUser&&shLive&&!shB&&shRem){const mine=shCount(shFlat());
+    if(Object.keys(shRem).length){w.append(p('The shared bar has '+shCount(shRem)+'. This phone has '+mine+'. Joining replaces what is on this phone with the shared bar; a copy of this phone\'s bar is kept here first.'));r.append(b('Use the shared bar',shJoin,'btn'))}
+    else{w.append(p('The shared bar is empty. Start it from the phone with the right data: this one has '+mine+'.'));r.append(b('Start it with this phone\'s bar',shFirst,'btn'))}}
+  if(shOn()&&shUser)r.append(canShare()?b('Share invite link',()=>share(shLink(),'Join my Home Bar',say)):null||'',b('Copy invite link',()=>copy(shLink(),say)));
+  if(shUser)r.append(b('Sign out',()=>shF.signOut(shF.auth)));
+  r.append(b(shAsk==='stop'?'Tap again to stop sharing on this phone':'Stop sharing',()=>{if(shAsk!=='stop'){shAsk='stop';shDraw();return}shStop();shMsg='';render()},'chip warn'),note);
+  w.append(r);
+  if(localStorage.getItem(SHO))w.append(h('div',{c:'row2'},b('Export this phone\'s bar from before sharing',()=>exportBackup(say,localStorage.getItem(SHO)))));
+  if(shOn())w.append(p('Only the Google accounts allowed in the Firebase rules get in, so the link alone shows nothing. Stop sharing keeps the current lists on this phone and leaves the shared bar alone.'));
+  return w}
+// An invite link opens Settings with the question; the details leave the address bar straight away.
+function shInvite(){
+  if(!/^#join=/.test(location.hash))return false;const c=shParse(location.hash);history.replaceState(history.state,'',location.pathname+location.search);
+  if(!c)shErr='That invite link is not complete. Ask for it again.';else if(!shC||shC.projectId!==c.projectId)shInv=c;
+  tab='settings';det=gdet=pk=null;return true}
+addEventListener('hashchange',()=>{if(shInvite()){drawSheet();render();$('#shbox').scrollIntoView()}});
 // ---------- Settings tab ----------
 function settings(){
   const w=h('div');w.append(h('h1',{},'Settings'));
@@ -1154,25 +1337,12 @@ function settings(){
   w.append(h('h3',{},'Notes for every item'),...bulkBox(true));
   // Backup
   const note=h('div',{c:'sum'}),say=t=>{note.textContent=t};note.textContent=bkMsg;bkMsg='';
-  const str=v=>typeof v==='string'&&v.trim()?v:undefined,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
   // Accepts both the old item-only backup and the full v12 backup (items, gear, saved recipes, Gemini cache, preferences). Never the key.
   const restore=txt=>{try{const d=JSON.parse(txt);if(!d||!Array.isArray(d.items)||!d.items.every(i=>i&&typeof i.n==='string'&&typeof i.c==='string'))throw 0;
-    const gear=Array.isArray(d.gear)?d.gear.filter(g=>g&&typeof g.n==='string').map(g=>({n:g.n,c:typeof g.c==='string'?g.c:'Equipment',w:g.w?String(g.w):undefined,s:g.s?1:0,u:g.u?1:undefined,note:str(g.note),ic:ICOK(g.ic)})):seedGear();
-    const ingOf=v=>{if(!Array.isArray(v))return undefined;const g=v.map(a=>Array.isArray(a)?a.filter(o=>typeof o==='string'&&o.trim()).slice(0,3):[]).filter(a=>a.length).slice(0,12);return g.length?g:undefined};
-    const qaOf=v=>{const l=Array.isArray(v)?v.filter(e=>e&&typeof e.q==='string'&&typeof e.a==='string').map(e=>({q:e.q,a:e.a,d:str(e.d),t:+e.t||Date.now()})):[];return l.length?l:undefined};
-    const histOf=v=>{const l=Array.isArray(v)?v.filter(e=>e&&typeof e.text==='string'&&e.text.trim()).map(e=>({text:e.text,src:VSL[e.src]?e.src:'original',t:+e.t||Date.now()})):[];return l.length?l:undefined};
-    const rate=v=>{const o={},n=+v.st;if(Number.isInteger(n)&&n>=1&&n<=5)o.st=n;if(str(v.note))o.note=v.note;return o};
-    const saved=Array.isArray(d.saved)?d.saved.filter(x=>x&&typeof x.name==='string'&&typeof x.text==='string').map(x=>({id:String(x.id||uid()),name:x.name,text:x.text,src:['recipe','own'].includes(x.src)?x.src:'ideas',extra:str(x.extra),ing:ingOf(x.ing),t:+x.t||Date.now(),ic:ICOK(x.ic),hist:histOf(x.hist),qa:qaOf(x.qa),vs:VSL[x.vs]?x.vs:undefined,vt:+x.vt||undefined,pic:picOk(x.pic)||undefined,rp:x.rp&&x.pic?1:undefined,...rate(x)})):[];
-    const rt=Object.fromEntries(Object.entries(obj(d.rt)).map(([k,v])=>[k,rate(obj(v))]).filter(([k,v])=>v.st||v.note));
-    const ci=Object.fromEntries(Object.entries(obj(d.ci)).filter(([k,v])=>ICOK(v)));
-    const url=v=>typeof v==='string'&&/^https?:\/\//i.test(v.trim())?v.trim():undefined;
-    S={items:d.items.map(i=>({n:i.n,c:i.c,s:i.s?1:0,u:i.u?1:undefined,l:i.s&&i.l?1:undefined,af:i.af?1:undefined,note:str(i.note),url:url(i.url)})),gear,saved,rt,ci};migrateAF();migrateGear();showPics();save();   // older backups: move alcohol-free items to their drink's category, add new kit
+    S=clean(d);if(!Array.isArray(d.gear))S.gear=seedGear();const saved=S.saved;migrateAF();migrateGear();showPics();save();   // older backups: move alcohol-free items to their drink's category, add new kit
     let more='';
     if(d.ai){const a=obj(d.ai);
-      AI.rec=Object.fromEntries(Object.entries(obj(a.rec)).filter(([k,v])=>typeof v==='string'));
-      const nmap=o=>Object.fromEntries(Object.entries(obj(o)).filter(([k,v])=>v&&typeof v.text==='string').map(([k,v])=>[k,{text:v.text,t:+v.t||Date.now()}]));
-      AI.notes=nmap(a.notes);AI.gear=nmap(a.gear);
-      const id=obj(a.ideas);AI.ideas=typeof id.text==='string'?{text:id.text,mood:str(id.mood)||'Anything',style:str(id.style)||'Any',extra:str(id.extra)||'',base:str(id.base)||'',t:+id.t||Date.now(),qa:qaOf(id.qa)}:null;
+      Object.assign(AI,cleanAI(a));
       if(AI.ideas){mood=AI.ideas.mood;style=AI.ideas.style;extra=AI.ideas.extra;base=AI.ideas.base}
       store('homebar_ai',AI);
       const n=Object.keys(AI.notes).length,r=Object.keys(AI.rec).length,k=Object.keys(AI.gear).length;more=', '+n+' tasting note'+(n===1?'':'s')+(k?', '+k+' kit tip'+(k===1?'':'s'):'')+' and '+r+' cached recipe'+(r===1?'':'s')}
@@ -1184,16 +1354,17 @@ function settings(){
   const exp=()=>exportBackup(t=>{say(t);bkLine()});
   const fi=h('input',{type:'file',accept:'.json,application/json',onchange:async e=>{const f=e.target.files[0];if(!f)return;try{restore(await f.text())}catch(x){say('Could not read that file.')}}});
   const ta=h('textarea',{rows:'3',placeholder:'…or paste backup text here'});
-  w.append(h('h3',{},'Backup'),h('div',{c:'sum'},'Everything is saved on this device only: your lists, tasting notes, saved recipes, ratings and comments, and settings. The API key is never included. For a copy that survives a new phone, export a backup: where the browser offers sharing this opens the share sheet so you can send it straight to OneDrive, otherwise it downloads the file. A reminder appears on the Bar tab when a backup is overdue.'),
+  w.append(h('h3',{},'Backup'),h('div',{c:'sum'},(shOn()?'Restoring a backup here changes the shared bar for everyone. ':'')+'Everything is saved on this device'+(shOn()?' and in the shared bar':' only')+': your lists, tasting notes, saved recipes, ratings and comments, and settings. The API key is never included. For a copy that survives a new phone, export a backup: where the browser offers sharing this opens the share sheet so you can send it straight to OneDrive, otherwise it downloads the file. A reminder appears on the Bar tab when a backup is overdue.'),
     h('div',{c:'sum'},canShare()?null:'Sharing is not available at this address. On Android, opening the file from a file manager gives a content:// address with no share sheet; opening it in Chrome at a file:/// address (for example file:///sdcard/Download/Home%20Bar.html) brings the share sheet and clipboard back. Chrome keeps data per address, so export here first and restore there.'),
     bkl,h('div',{c:'row2'},h('button',{c:'btn',onclick:exp},'Export backup')),h('div',{c:'sum'},'Restore from a backup file:'),h('div',{c:'row2'},fi),ta,
     h('div',{c:'row2'},h('button',{c:'chip',onclick:()=>restore(ta.value)},'Restore from pasted text')),note);
+  w.append(shBox());
   // Defaults
   const dn=h('div',{c:'sum'});
   w.append(h('h3',{},'Default items'),h('div',{c:'sum'},'"Restore missing defaults" adds back any default bottle or essential you deleted and keeps everything you added. "Reset everything" wipes both lists, saved recipes, your ratings and comments, and all cached Gemini answers and starts again from the defaults. Your key and appearance stay.'),
     h('div',{c:'row2'},h('button',{c:'chip',onclick:()=>{const n=restoreDefaults();dn.textContent=n?n+' default item'+(n>1?'s':'')+' added back.':'All defaults are already present.'}},'Restore missing defaults'),
-      h('button',{c:'chip warn',onclick:()=>{if(!confirmReset){confirmReset=true;render();return}resetAll();confirmReset=false;render()}},confirmReset?'Tap again to reset everything':'Reset everything')),dn);
-  w.append(h('h3',{},'About'),h('div',{c:'sum'},'Home Bar '+VERSION+' · '+S.items.length+' items · '+S.gear.length+' essentials · '+S.saved.length+' saved recipe'+(S.saved.length===1?'':'s')+' · data stays on this device.'));
+      h('button',{c:'chip warn',onclick:()=>{if(!confirmReset){confirmReset=true;render();return}resetAll();confirmReset=false;render()}},confirmReset?shOn()?'Tap again: this resets the shared bar for everyone':'Tap again to reset everything':'Reset everything')),dn);
+  w.append(h('h3',{},'About'),h('div',{c:'sum'},'Home Bar '+VERSION+' · '+S.items.length+' items · '+S.gear.length+' essentials · '+S.saved.length+' saved recipe'+(S.saved.length===1?'':'s')+(shOn()?' · shared through '+shC.projectId+'.':' · data stays on this device.')));
   return w;
 }
 // ---------- Render ----------
@@ -1203,5 +1374,5 @@ function render(){
   armBack();
 }
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.t;confirmReset=false;delS=null;ren=null;renMsg='';edit=false;scanMsg='';det=null;gdet=null;pk=null;drawSheet();render();scrollTo(0,0)}));
-showPics();applyTheme();render();
+const shI=shInvite();showPics();applyTheme();render();if(shI)$('#shbox').scrollIntoView();shStart();
 </script></body></html>

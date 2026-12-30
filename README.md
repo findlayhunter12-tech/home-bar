@@ -46,9 +46,39 @@ Things to know:
 
 ## Your data
 
-Everything you enter stays on your device, in the browser's local storage: stock, notes, saved recipes, ratings and comments, cached Gemini answers and preferences. There is no account, no server and no tracking. The app talks only to the Gemini API, and only when you use an AI feature.
+Everything you enter stays on your device, in the browser's local storage: stock, notes, saved recipes, ratings and comments, cached Gemini answers and preferences. There is no account, no server and no tracking. The app talks only to the Gemini API, and only when you use an AI feature, unless you set up a shared bar (below).
 
 That also means clearing the browser's site data deletes it. Use Settings, then Export backup now and then. The app reminds you when a backup is due. Backups are plain JSON files and never include your API key.
+
+## Sharing a bar (optional)
+
+Two or more people can use and change the same bar, each on their own phone. It is off unless you set it up, and it uses your own private Firebase project (Google's database service, the free plan is plenty), not a shared server.
+
+1. Create a project in the [Firebase console](https://console.firebase.google.com), add a web app to it and create a Firestore database.
+2. Under Authentication, turn on Google sign-in, and add the address you open the app from (for example `findlayhunter12-tech.github.io`) to Authorized domains.
+3. Publish these Firestore rules with your own Google addresses in the list. The rules are what keeps everyone else out, so do not use test mode.
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function member() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email in ['you@example.com', 'partner@example.com'];
+    }
+    match /bars/main/{document=**} {
+      allow read, write: if member();
+    }
+  }
+}
+```
+
+4. In the app, go to Settings, Shared bar, paste the `firebaseConfig` block from the console, sign in and start the shared bar from the phone with the right data.
+5. Send the invite link from the same place to the other person.
+
+Shared: stock, essentials, recipes, ratings and comments, notes and cached Gemini answers. Never shared: your Gemini key, theme and folded sections. Each phone keeps its own full copy and sends changes made offline later.
 
 ## Files
 
