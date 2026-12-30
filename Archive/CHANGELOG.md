@@ -2,6 +2,14 @@
 
 The working file is always `Home Bar.html` in the folder above. Before each change the previous version is copied here as `Home Bar v{N} {date} {note}.html`, so each archived file is the final state of that version. Those archived copies stay on the owner's PC and are not in the Git repository, because versions up to v18 carry a personal starting list; from v19 the Git history holds every version.
 
+## v36, 2026-12-30: Drawn pictures for your own recipes
+- A saved recipe can get its own picture that looks like the drink: Gemini picks the glass, liquid colour, ice, top (foam, espresso crema or bubbles) and up to two garnishes from the icon pack, and the app assembles them the same way as the 57 built-in cocktails. Only listed parts and #rrggbb colours are accepted, so nothing else from Gemini reaches the page.
+- Draw it (or Redraw) on an opened recipe shows the picture in light and dark first, with Use this picture, Try again and Cancel.
+- My recipes has "Draw pictures (N)" for every recipe without one, on the large free allowance model, with progress and Stop.
+- Settings switch "Draw a picture for each new saved recipe" (off by default, one Gemini call per recipe).
+- When a recipe with a drawn picture is edited or regenerated, it offers Redraw picture or Keep picture. Picking a picture by hand still works and replaces the drawn one.
+- Drawn pictures are kept in backups and checked on restore.
+
 ## v35, 2026-12-30: Notes for every item
 - Settings, Notes for every item: "Get notes for every item without notes" fetches tasting notes for everything on the Bar list that has none yet, in stock or not, so you can read up on a bottle before deciding to buy it. It works like the Bar tab's in-stock button: one item at a time on the large free allowance model, with progress and Stop.
 - Notes for an item you do not have now end with a line on whether it is worth buying, and Gemini is told which of the recipes it would complete for you (for example Campari completes a Negroni when you have gin and sweet vermouth). This applies to a single item's notes from its sheet too.
