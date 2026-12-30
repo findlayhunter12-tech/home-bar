@@ -2,6 +2,15 @@
 
 The working file is always `Home Bar.html` in the folder above. Before each change the previous version is copied here as `Home Bar v{N} {date} {note}.html`, so each archived file is the final state of that version. Those archived copies stay on the owner's PC and are not in the Git repository, because versions up to v18 carry a personal starting list; from v19 the Git history holds every version.
 
+## v32, 2026-12-30: Ask about a recipe, regenerate, versions
+- Ideas: under the two suggestions, "Ask about these drinks" takes follow-up questions, such as "can I make it without egg white?". The About chips (Both, or either drink by name) say which drink you mean, so you do not have to type it. Gemini sees both drinks, what you have in stock, your kit and the questions so far.
+- An answer that includes a recipe gets a "Save: name" chip, so an adjusted drink can be kept like the others. A new Surprise me starts a fresh set of questions. Clear questions empties them (tap twice).
+- Saved recipes: the same Ask box sits on every opened saved recipe ("how far ahead can I batch this?"). A recipe in an answer can be taken as the recipe with "Use as new version".
+- Regenerate on a saved recipe asks Gemini to rework it for the bottles and kit you have now, with an optional note on what changed. You see the new version first, with a line on what is different, and choose Use this version or Discard.
+- Versions: replacing a saved recipe's text, by Regenerate, Edit, a question or a restore, keeps the old text under Versions with its date and where it came from. Open any version to read it or restore it; restoring also keeps the current text, so nothing is lost.
+- A recipe in Make now stays there when its text changes: Gemini reads the ingredients again. Before, editing the text took it out.
+- Rating and comments stay with the recipe across versions. Versions and questions go into backups; older backups restore as before.
+
 ## v31, 2026-12-30: Install from Chrome
 - The app can be installed from Chrome (menu, Add to home screen or Install app) when opened at its web address. It then opens in its own window with a Dry Martini icon, like a normal app.
 - An installed app shares its data with the same web address in Chrome. A copy opened from a file on the phone keeps its own separate data, so export a backup there and restore it in the installed app.
