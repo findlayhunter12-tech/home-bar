@@ -2,6 +2,13 @@
 
 The working file is always `Home Bar.html` in the folder above. Before each change the previous version is copied here as `Home Bar v{N} {date} {note}.html`, so each archived file is the final state of that version. Those archived copies stay on the owner's PC and are not in the Git repository, because versions up to v18 carry a personal starting list; from v19 the Git history holds every version.
 
+## v33, 2026-12-30: Pick the Gemini model from a list
+- Settings: the model is now a dropdown instead of a typed name. It lists the models Google offers your key that can write text; speech, image, embedding and live models are left out, as the app cannot use them.
+- Free tier models come first, each with its free requests per day, then "Other models (may need billing)".
+- The list loads from Google when you save a key, again by itself when Settings is opened and the list is over a week old, or with Refresh list. It is kept on the device, so the dropdown works offline. After a check, any new model is named ("New since the check before: ...").
+- The free tier list was updated from the AI Studio rate limit page on 2026-12-30: Gemini 3.8 Flash, 3.6 Flash and 3 Flash (20 a day each), 3.5 Flash Lite and 3.1 Flash Lite (500 a day each), 2.5 Flash Lite (20 a day). Gemini 3.7 Flash and 3.5 Flash are no longer free and were dropped. These are also the stand-ins tried when your model is busy or out of quota.
+- Google's list does not say which models are free, so a new free model shows under Other models until the built-in list is updated.
+
 ## v32, 2026-12-30: Ask about a recipe, regenerate, versions
 - Ideas: under the two suggestions, "Ask about these drinks" takes follow-up questions, such as "can I make it without egg white?". The About chips (Both, or either drink by name) say which drink you mean, so you do not have to type it. Gemini sees both drinks, what you have in stock, your kit and the questions so far.
 - An answer that includes a recipe gets a "Save: name" chip, so an adjusted drink can be kept like the others. A new Surprise me starts a fresh set of questions. Clear questions empties them (tap twice).
