@@ -1011,7 +1011,7 @@ function cocks(){
   w.append(h('h3',{},'My recipes'+(S.saved.length?' ('+S.saved.length+')':'')),
     wr&&!wr.x?writeCard():h('div',{c:'row2',style:'margin-top:0'},h('button',{c:'chip',onclick:()=>{wr={name:'',text:''};render()}},'Write your own recipe'),
       dAll&&dAll.total?h('button',{c:'chip warn',onclick:()=>{dAll.stop=true}},'Stop drawing'):undrawn().length?h('button',{c:'chip',onclick:()=>{dAll=null;drawAll()}},'Draw pictures ('+undrawn().length+')'):null),
-    dAll?h('div',{c:'sum'},dAll.total?'Drawing pictures… '+dAll.done+' of '+dAll.total:dAll.msg):null);
+    dAll?h('div',{c:'sum'},dAll.total?'Drawing pictures… '+dAll.done+' of '+dAll.total:dAll.msg):'');
   S.saved.forEach(x=>w.append(wr&&wr.x===x?writeCard():savedCard(x)));
   const rows=allRecipes().map(r=>({r,m:r.ing.filter(a=>!have(a))}));
   [['Make now',x=>x.m.length===0],['One ingredient away',x=>x.m.length===1],['Further away',x=>x.m.length>1]].forEach(([t,f])=>{
