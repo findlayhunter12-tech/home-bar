@@ -2,6 +2,17 @@
 
 The working file is always `Home Bar.html` in the folder above. Before each change the previous version is copied here as `Home Bar v{N} {date} {note}.html`, so each archived file is the final state of that version. Those archived copies stay on the owner's PC and are not in the Git repository, because versions up to v18 carry a personal starting list; from v19 the Git history holds every version.
 
+## v39, 2026-12-30: Safer sharing
+Fixes from a code review of v38, before first real use:
+- A second tab left open with an older copy of the bar now reloads instead of saving over the newer one, which could have wiped a shared bar.
+- A change by the other person that arrives while this phone is sending is kept, and undoing something straight away stays undone.
+- Renaming a bottle or essential no longer leaves a duplicate when the other phone changed it at the same time.
+- A recipe or note being written is not lost if the other person deletes that entry meanwhile, and a Gemini answer is not lost if they clear the questions.
+- Restore this version always removes the version shown; ingredients for Make now always belong to the recipe text that was kept.
+- If the phone's storage is full the app says so, and never mistakes what it could not save for deletions.
+- The bar from before sharing is never overwritten by joining again; a second copy is kept instead.
+- Sharing reconnects by itself after an error or the daily limit, and moving from one shared bar to another disconnects cleanly first.
+
 ## v38, 2026-12-30: Shared bar
 - Settings, Shared bar: two or more people can use and change the same bar, live, through a private Firebase project the owner sets up (steps in the README). Off by default; without it nothing of Firebase loads and the app works as before.
 - Connect with an invite link or the firebaseConfig block, then sign in with Google. The first phone starts the shared bar with its own data; a phone that joins switches to the shared bar after its own is kept aside, and that copy can be exported.

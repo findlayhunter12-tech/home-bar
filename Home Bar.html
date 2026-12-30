@@ -91,7 +91,7 @@ a{color:var(--acc)}
 <div id="sheet"></div>
 <nav><button class="tab" data-t="stock"><svg class="ic" width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><use href="#ui-nav-bar"/></svg>Bar</button><button class="tab" data-t="cocktails"><svg class="ic" width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><use href="#ui-nav-cocktails"/></svg>Cocktails</button><button class="tab" data-t="ideas"><svg class="ic" width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><use href="#ui-nav-ideas"/></svg>Ideas</button><button class="tab" data-t="gear"><svg class="ic" width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><use href="#ui-nav-essentials"/></svg>Essentials</button><button class="tab" data-t="settings"><svg class="ic" width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><use href="#ui-nav-settings"/></svg>Settings</button></nav>
 <script>
-const VERSION='v38';
+const VERSION='v39';
 // ---------- Default data ----------
 // Starting list for a new install: [in stock, not in stock] per category. Deliberately generic and
 // all "not in stock" so you tick what you own (or restore a backup). Names match the recipe keys in R.
@@ -186,7 +186,16 @@ const GEAR={
 // ---------- Storage ----------
 function load(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?Object.assign(d,v):d}catch(e){return d}}
 let shHook=()=>{};   // set by the Shared bar section: a saved change is also sent to the shared bar
-function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(k==='homebar2'||k==='homebar_ai')shHook()}
+// Every save of the bar stamps homebar_v. A tab that finds another tab's stamp holds an old copy: it reloads instead of saving over the newer one.
+const TV='homebar_v';let tabV=localStorage.getItem(TV);const unsaved={};   // unsaved: data keys whose last save failed (storage full)
+const tabOld=()=>localStorage.getItem(TV)!==tabV&&(location.reload(),true);
+const tabStamp=()=>{const v=Date.now().toString(36)+Math.random().toString(36).slice(2,8);try{localStorage.setItem(TV,v);tabV=v}catch(e){}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tabOld()});addEventListener('pageshow',e=>{if(e.persisted)tabOld()});
+addEventListener('storage',e=>{if(e.key===TV&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName))tabOld()});
+function store(k,v){
+  const data=k==='homebar2'||k==='homebar_ai';if(data&&tabOld())return false;
+  let ok=true;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){ok=false}
+  if(data){unsaved[k]=!ok;tabStamp();shHook()}return ok}
 function seedGear(){const g=[];for(const c in GEAR)GEAR[c].forEach(([n,w])=>g.push({n,c,w,s:0}));return g}
 // Alcohol-free products carry af:1 and live in the category of the drink they replace (an alcohol-free gin sits in Gin).
 // They count in cocktail matching like the real thing; lists show a 0% tag and prompts call them alcohol-free.
@@ -233,6 +242,7 @@ function renameRow(i,list,after){
     if(list.some(x=>x!==i&&x.n===v)){renMsg='Another item is already called "'+v+'".';after();return}
     const nb=list===S.items?AI.notes:AI.gear;if(nb[i.n]){nb[v]=nb[i.n];delete nb[i.n];store('homebar_ai',AI)}
     if(list===S.gear&&!i.ic&&GEARI[i.n])i.ic=GEARI[i.n];   // a renamed built-in keeps its picture
+    i.id=i.id||i.n;   // its key in the shared bar, so a rename is a change to the same entry there
     i.n=v;save();ren=null;renMsg='';after()};
   const cancel=()=>{ren=null;renMsg='';after()};
   inp.addEventListener('keydown',e=>{if(e.key==='Enter')done();else if(e.key==='Escape')cancel()});
@@ -935,7 +945,7 @@ function versions(x){
   x.hist.forEach((e,i)=>{const k=x.id+':'+i,op=vOpen===k;
     r.push(h('div',{c:'card',style:'margin:6px 0 0'},h('button',{c:'nm',style:'width:100%','aria-expanded':String(op),onclick:()=>{vOpen=op?null:k;render()}},(VSL[e.src]||'Earlier')+' · '+when(e.t),h('span',{c:'chev'},op?'▾':'›')),
       op?h('div',{c:'out'},e.text):null,
-      op?h('div',{c:'row2'},h('button',{c:'chip',onclick:()=>{x.hist.splice(i,1);setText(x,e.text,'restored');vOpen=null;render()}},'Restore this version')):null))});
+      op?h('div',{c:'row2'},h('button',{c:'chip',onclick:()=>{const at=x.hist.findIndex(y=>y.t===e.t&&y.text===e.text);if(at>=0)x.hist.splice(at,1);setText(x,e.text,'restored');vOpen=null;render()}},'Restore this version')):null))});
   return r;
 }
 // ---------- Drink pictures for saved recipes ----------
@@ -1123,7 +1133,7 @@ function gear(){
 const str=v=>typeof v==='string'&&v.trim()?v:undefined,obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
 const qaOf=v=>{const l=Array.isArray(v)?v.filter(e=>e&&typeof e.q==='string'&&typeof e.a==='string').map(e=>({q:e.q,a:e.a,d:str(e.d),t:+e.t||Date.now()})):[];return l.length?l:undefined};
 function clean(d){
-  const gear=Array.isArray(d.gear)?d.gear.filter(g=>g&&typeof g.n==='string').map(g=>({n:g.n,c:typeof g.c==='string'?g.c:'Equipment',w:g.w?String(g.w):undefined,s:g.s?1:0,u:g.u?1:undefined,note:str(g.note),ic:ICOK(g.ic)})):[];
+  const gear=Array.isArray(d.gear)?d.gear.filter(g=>g&&typeof g.n==='string').map(g=>({n:g.n,id:str(g.id),c:typeof g.c==='string'?g.c:'Equipment',w:g.w?String(g.w):undefined,s:g.s?1:0,u:g.u?1:undefined,note:str(g.note),ic:ICOK(g.ic)})):[];
   const ingOf=v=>{if(!Array.isArray(v))return undefined;const g=v.map(a=>Array.isArray(a)?a.filter(o=>typeof o==='string'&&o.trim()).slice(0,3):[]).filter(a=>a.length).slice(0,12);return g.length?g:undefined};
   const histOf=v=>{const l=Array.isArray(v)?v.filter(e=>e&&typeof e.text==='string'&&e.text.trim()).map(e=>({text:e.text,src:VSL[e.src]?e.src:'original',t:+e.t||Date.now()})):[];return l.length?l:undefined};
   const rate=v=>{const o={},n=+v.st;if(Number.isInteger(n)&&n>=1&&n<=5)o.st=n;if(str(v.note))o.note=v.note;return o};
@@ -1131,7 +1141,7 @@ function clean(d){
   const rt=Object.fromEntries(Object.entries(obj(d.rt)).map(([k,v])=>[k,rate(obj(v))]).filter(([k,v])=>v.st||v.note));
   const ci=Object.fromEntries(Object.entries(obj(d.ci)).filter(([k,v])=>ICOK(v)));
   const url=v=>typeof v==='string'&&/^https?:\/\//i.test(v.trim())?v.trim():undefined;
-  return {items:(Array.isArray(d.items)?d.items:[]).filter(i=>i&&typeof i.n==='string'&&typeof i.c==='string').map(i=>({n:i.n,c:i.c,s:i.s?1:0,u:i.u?1:undefined,l:i.s&&i.l?1:undefined,af:i.af?1:undefined,note:str(i.note),url:url(i.url)})),gear,saved,rt,ci}}
+  return {items:(Array.isArray(d.items)?d.items:[]).filter(i=>i&&typeof i.n==='string'&&typeof i.c==='string').map(i=>({n:i.n,id:str(i.id),c:i.c,s:i.s?1:0,u:i.u?1:undefined,l:i.s&&i.l?1:undefined,af:i.af?1:undefined,note:str(i.note),url:url(i.url)})),gear,saved,rt,ci}}
 function cleanAI(a){
   const rec=Object.fromEntries(Object.entries(obj(a.rec)).filter(([k,v])=>typeof v==='string'));
   const nmap=o=>Object.fromEntries(Object.entries(obj(o)).filter(([k,v])=>v&&typeof v.text==='string').map(([k,v])=>[k,{text:v.text,t:+v.t||Date.now()}]));
@@ -1154,10 +1164,10 @@ function shParse(t){
   const o={};['apiKey','authDomain','projectId','appId'].forEach(k=>{const x=new RegExp(k+'["\']?\\s*:\\s*["\']([^"\']+)["\']').exec(t);if(x)o[k]=x[1]});return shConf(o)}
 const shLink=()=>location.href.split('#')[0].split('?')[0]+'#join='+btoa(JSON.stringify(shC)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 let shC=shConf(shRead(SHC)),shB=shC&&shRead(SHB),shInv=null,shAsk='',shMsg='',shErr='';
-let shF=null,shUser=null,shRem=null,shLive=false,shBusy=false,shOff=null,shT=0,shRT=0,shLoading=false;
+let shF=null,shUser=null,shRem=null,shLive=false,shBusy=false,shOff=null,shAuth=null,shSent={},shAT=0,shT=0,shRT=0,shLoading=false;
 // One JSON text per value, with sorted fields and no empty ones, so equal things compare equal on every phone.
 const shJ=v=>JSON.stringify(v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).filter(([k,x])=>x!==undefined&&!(Array.isArray(x)&&!x.length)).sort(([a],[b])=>a<b?-1:1)):v);
-const shNames=(p,l)=>{const n={};return l.map(o=>{const k=p+o.n;n[k]=(n[k]||0)+1;return [n[k]>1?k+'#'+n[k]:k,o]})};   // two entries with one name stay two
+const shNames=(p,l)=>{const n={};return l.map(o=>{const k=p+(o.id||o.n);n[k]=(n[k]||0)+1;return [n[k]>1?k+'#'+n[k]:k,o]})};   // two entries with one name stay two
 const shSets=(s=S,a=AI)=>({r:s.rt,c:s.ci,ar:a.rec,an:a.notes,ag:a.gear});
 const shEnts=(s=S,a=AI)=>[...shNames('i:',s.items),...shNames('g:',s.gear),...s.saved.map(x=>['s:'+x.id,x]),...Object.entries(shSets(s,a)).flatMap(([p,o])=>Object.entries(o).map(([k,v])=>[p+':'+k,v])),...(a.ideas?[['ideas:',a.ideas]]:[])];
 const shFlat=(s,a)=>Object.fromEntries(shEnts(s,a).map(([k,v])=>[k,shJ(v)]));
@@ -1172,6 +1182,7 @@ function shMerge(k,b,l,r){
   const o={};new Set([...Object.keys(L),...Object.keys(R)]).forEach(f=>{const x=j(L[f]),y=j(R[f]),z=j(B[f]);
     o[f]=x===y||x===z?R[f]:y===z?L[f]:(f==='qa'||f==='hist')&&Array.isArray(L[f])&&Array.isArray(R[f])
       ?[...L[f],...R[f].filter(e=>!L[f].some(q=>j(q)===j(e)))].sort((p,q)=>f==='qa'?p.t-q.t:q.t-p.t):L[f]});
+  if(k.startsWith('s:')&&L.text!==R.text){const w=o.text===L.text?L:R;['ing','vs','vt'].forEach(f=>{o[f]=w[f]})}   // read from, or about, that text
   if(k.startsWith('s:')&&L.text!==R.text&&L.text!==B.text&&R.text!==B.text)   // both rewrote the recipe: the other text goes under Versions
     o.hist=[{text:R.text,src:VSL[R.vs]?R.vs:'edited',t:R.vt||Date.now()},...(o.hist||[])];
   return shJ(o)}
@@ -1184,7 +1195,7 @@ function shPut(k,raw){
     else if(p==='ideas')v=cleanAI({ideas:v}).ideas;else if(shSets()[p]){const f={ar:'rec',an:'notes',ag:'gear'}[p];v=cleanAI({[f]:{[n]:v}})[f][n]}else v=null;
     if(!v||(p==='s'&&v.id!==n))return false}
   // Existing objects are changed in place: open sheets, forms and running Gemini calls hold on to them.
-  const patch=(o,v)=>{for(const f in o)if(v[f]===undefined&&!((f==='qa'||f==='hist')&&Array.isArray(o[f])&&!o[f].length))delete o[f];
+  const patch=(o,v)=>{for(const f in o)if(v[f]===undefined){if((f==='qa'||f==='hist')&&Array.isArray(o[f]))o[f].length=0;else delete o[f]}
     for(const f in v)if(v[f]!==undefined){if(Array.isArray(o[f])&&(f==='qa'||f==='hist'))o[f].splice(0,o[f].length,...v[f]);else o[f]=v[f]}};
   if(L){const e=shEnts().find(x=>x[0]===k),o=e&&e[1];
     if(!v){if(o)S[L]=S[L].filter(x=>x!==o)}else if(o)patch(o,v);else{S[L].push(v);if(p==='s')S.saved.sort((a,b)=>b.t-a.t)}}
@@ -1195,12 +1206,22 @@ function shPut(k,raw){
 function shTake(list){
   const cur=shFlat(),up=(a,b)=>a[0]<b[0]?-1:1;let n=0;
   // Deletions first and "X#2" before "X", as removing the first of two equal names renumbers the second; then the rest in order.
-  [...list.filter(e=>e[1]===null).sort((a,b)=>up(b,a)),...list.filter(e=>e[1]!==null).sort(up)].forEach(([k,r])=>{const b=shB[k]===undefined?null:shB[k],l=cur[k]===undefined?null:cur[k],v=shMerge(k,b,l,r);
+  [...list.filter(e=>e[1]===null).sort((a,b)=>up(b,a)),...list.filter(e=>e[1]!==null).sort(up)].forEach(([k,r])=>{const l=cur[k]===undefined?null:cur[k],e=shSent[k];let b=shB[k]===undefined?null:shB[k];
+    // Our own change coming back: compare with what this phone held when it was sent, so an undo made since then counts as a new change.
+    if(e&&(r===e.v||(e.done&&r!==e.r))){b=e.l;delete shSent[k]}
+    const v=shMerge(k,b,l,r);
+    if(v===null&&l!==null&&shHeld(k)){delete shB[k];return}   // deleted there while being written in here: it is sent again
     if(v!==l){if(!shPut(k,v))return;n++}
     if(r===null)delete shB[k];else shB[k]=r});
   if(n)shSave();
-  try{localStorage.setItem(SHB,JSON.stringify(shB))}catch(e){}   // after the data: the other way round, a crash could look like a local change
+  shBase();
   if(n)shRedraw()}
+// Remembers the shared state, only once the bar itself is saved: a base newer than the bar would look like local deletions after a reload.
+function shBase(){if(unsaved.homebar2||unsaved.homebar_ai){shErr='This phone\'s storage is full, so shared changes are not being kept here. Export a backup, then free some space.';return}
+  if(localStorage.getItem(TV)===tabV)try{localStorage.setItem(SHB,JSON.stringify(shB))}catch(e){}}
+// Being typed in right now: the open recipe editor, or a comment or note box of this entry.
+function shHeld(k){const o=(shEnts().find(x=>x[0]===k)||[])[1],a=document.activeElement;if(!o)return false;
+  return !!(wr&&wr.x===o)||(!!a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&(det===o||gdet===o||(k.startsWith('s:')&&(openS===o.id||open===k))))}
 function shSave(){S.t=Date.now();showPics();store('homebar2',S);store('homebar_ai',AI);if(det&&!S.items.includes(det))det=null;if(gdet&&!S.gear.includes(gdet))gdet=null}
 // Redraw for a change from the other phone, but never under someone typing or while an answer is coming in.
 function shRedraw(){
@@ -1216,16 +1237,19 @@ const shRef=k=>shF.doc(shF.db,'bars','main','e',encodeURIComponent(k));
 // overwritten. shB moves on only when the listener brings the result back, so nothing counts as sent before it is.
 async function shPush(){
   if(!shB||!shUser||!shLive||shBusy)return;
-  const ks=shDiff();if(!ks.length){shDraw();return}
-  shBusy=true;shDraw();let again=0;
+  const ks=shDiff().filter(k=>!shSent[k]);if(!ks.length){shDraw();return}   // sent ones wait for their echo
+  shBusy=true;shDraw();let again=0;const f=shF;
   try{
-    for(let i=0;i<ks.length;i+=100){const part=ks.slice(i,i+100),cur=shFlat();
-      await shF.runTransaction(shF.db,async tx=>{
+    for(let i=0;i<ks.length;i+=100){const part=ks.slice(i,i+100),cur=shFlat(),bs={...shB};   // value and base from the same moment, whatever arrives meanwhile
+      try{await f.runTransaction(f.db,async tx=>{
         const ds=await Promise.all(part.map(k=>tx.get(shRef(k))));
-        part.forEach((k,j)=>{const b=shB[k]===undefined?null:shB[k],r=ds[j].exists()?shVal(ds[j].data()):null,v=shMerge(k,ds[j].exists()?b:null,cur[k]===undefined?null:cur[k],r);
-          if(v!==r)tx.set(shRef(k),{k,v})})})}
-    shErr='';again=shDiff().length?1500:0}
-  catch(e){shErr=shWhy(e);again=30000}
+        part.forEach((k,j)=>{const l=cur[k]===undefined?null:cur[k],b=bs[k]===undefined||!ds[j].exists()?null:bs[k],r=ds[j].exists()?shVal(ds[j].data()):null,v=shMerge(k,b,l,r);
+          delete shSent[k];if(v!==r){shSent[k]={l,v,r};tx.set(shRef(k),{k,v})}})})}
+      catch(e){part.forEach(k=>delete shSent[k]);throw e}
+      part.forEach(k=>{if(shSent[k])shSent[k].done=true})}
+    if(f!==shF){shBusy=false;return}   // stopped sharing meanwhile
+    shErr='';again=shDiff().some(k=>!shSent[k])?1500:0}
+  catch(e){if(f!==shF){shBusy=false;return}shErr=shWhy(e);again=30000}
   shBusy=false;shDraw();
   if(again){clearTimeout(shT);shT=setTimeout(shPush,again)}}
 const shVal=d=>typeof d.v==='string'?d.v:null;
@@ -1240,8 +1264,8 @@ async function shStart(){
   try{const u='https://www.gstatic.com/firebasejs/'+SHV+'/firebase-',[a,au,fs]=await Promise.all(['app','auth','firestore'].map(m=>import(u+m+'.js')));
     if(!shC)return;
     const app=a.initializeApp(shC);shF={...a,...au,...fs,app,auth:au.getAuth(app),db:fs.getFirestore(app)};shErr='';
-    shF.onAuthStateChanged(shF.auth,x=>{shUser=x;shListen()})}
-  catch(e){shF=null;shErr='Could not load the sharing code. Changes are kept here; it tries again when you are online.'}
+    shAuth=shF.onAuthStateChanged(shF.auth,x=>{shUser=x;shListen()})}
+  catch(e){shF=null;shErr='Could not load the sharing code. Changes are kept here; it tries again by itself.';shAgain(30000)}
   finally{shLoading=false;shDraw()}}
 function shListen(){
   if(shOff)shOff();shOff=null;shLive=false;shRem=null;
@@ -1249,22 +1273,26 @@ function shListen(){
     if(!s.metadata.fromCache&&!shLive){shLive=true;shErr=''}else if(s.metadata.fromCache)shLive=false;
     if(shB){const l=s.docChanges().filter(c=>c.type!=='removed').map(c=>c.doc.data()).filter(d=>typeof d.k==='string').map(d=>[d.k,shVal(d)]);if(l.length)shTake(l);shHook()}
     else if(shLive){shRem={};s.docs.forEach(d=>{const x=d.data();if(typeof x.k==='string'&&shVal(x)!==null)shRem[x.k]=x.v})}
-    shDraw()},e=>{shLive=false;shErr=shWhy(e);shDraw()});
+    shDraw()},e=>{shLive=false;shErr=shWhy(e);shDraw();shAgain(300000)});   // Firestore ends a listener after an error
   shDraw()}
-addEventListener('online',()=>{shStart();if(shF&&shUser&&!shLive)shListen();else shHook()});
+const shRetry=()=>{clearTimeout(shAT);shAT=0;if(!shF)shStart();else if(shUser&&!shLive)shListen();else shHook()};
+const shAgain=ms=>{clearTimeout(shAT);shAT=setTimeout(shRetry,ms)};
+addEventListener('online',shRetry);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&shAT)shRetry()});
 // First connection: this phone's own bar is kept aside before anything is replaced or merged.
-function shAside(){try{localStorage.setItem(SHO,bkText());return true}catch(e){shErr='No room to keep a copy of this bar first, so nothing was changed. Export a backup, then free some space.';shDraw();return false}}
-function shFirst(){if(!shRem||shB||!shAside())return;shB={};try{localStorage.setItem(SHB,'{}')}catch(e){}shPush()}
+// The first copy is the bar from before any sharing, so it is never overwritten; joining again keeps a second one.
+function shAside(){try{localStorage.setItem(localStorage.getItem(SHO)?SHO+'2':SHO,bkText());return true}catch(e){shErr='No room to keep a copy of this bar first, so nothing was changed. Export a backup, then free some space.';shDraw();return false}}
+function shFirst(){if(!shRem||shB||!shAside())return;shB={};shBase();shPush()}
 function shJoin(){
   if(!shRem||shB||!shAside())return;
   const rem=shRem;Object.keys(shFlat()).reverse().forEach(k=>{if(rem[k]===undefined)shPut(k,null)});   // reverse: "X#2" goes before "X"
   shB={};Object.entries(rem).forEach(([k,v])=>{if(shPut(k,v))shB[k]=v});
-  shSave();try{localStorage.setItem(SHB,JSON.stringify(shB))}catch(e){}
+  shSave();shBase();
   shMsg='This phone now shows the shared bar.';shListen();render()}
-function shConnect(c){shStop();shC=c;store(SHC,c);shInv=null;shMsg='';shStart();shDraw()}
-function shStop(){
-  if(shOff)shOff();if(shF){const f=shF;f.signOut(f.auth).catch(()=>{}).then(()=>f.deleteApp&&f.deleteApp(f.app)).catch(()=>{})}
-  clearTimeout(shT);shOff=shF=shUser=shRem=shB=shC=null;shLive=false;shErr='';shAsk='';[SHC,SHB].forEach(k=>localStorage.removeItem(k))}
+async function shConnect(c){await shStop();shC=c;store(SHC,c);shInv=null;shMsg='';shStart();shDraw()}
+async function shStop(){
+  if(shOff)shOff();if(shAuth)shAuth();const f=shF;clearTimeout(shT);clearTimeout(shAT);
+  shOff=shAuth=shF=shUser=shRem=shB=shC=null;shSent={};shAT=0;shLive=false;shErr='';shAsk='';[SHC,SHB].forEach(k=>localStorage.removeItem(k));tabStamp();
+  if(f)try{await f.signOut(f.auth);await f.deleteApp(f.app)}catch(e){}}
 const shOn=()=>!!(shC&&shB);
 const shCount=f=>{const n=p=>Object.keys(f).filter(k=>k.startsWith(p)).length,i=n('i:'),s=n('s:');return i+' item'+(i===1?'':'s')+' and '+s+' saved recipe'+(s===1?'':'s')};
 function shState(){
@@ -1292,7 +1320,8 @@ function shBox(){
   if(shUser)r.append(b('Sign out',()=>shF.signOut(shF.auth)));
   r.append(b(shAsk==='stop'?'Tap again to stop sharing on this phone':'Stop sharing',()=>{if(shAsk!=='stop'){shAsk='stop';shDraw();return}shStop();shMsg='';render()},'chip warn'),note);
   w.append(r);
-  if(localStorage.getItem(SHO))w.append(h('div',{c:'row2'},b('Export this phone\'s bar from before sharing',()=>exportBackup(say,localStorage.getItem(SHO)))));
+  if(localStorage.getItem(SHO))w.append(h('div',{c:'row2'},b('Export this phone\'s bar from before sharing',()=>exportBackup(say,localStorage.getItem(SHO))),
+    localStorage.getItem(SHO+'2')?b('Export the bar from before joining again',()=>exportBackup(say,localStorage.getItem(SHO+'2'))):null));
   if(shOn())w.append(p('Only the Google accounts allowed in the Firebase rules get in, so the link alone shows nothing. Stop sharing keeps the current lists on this phone and leaves the shared bar alone.'));
   return w}
 // What restoring backup d would do to the shared bar, asked before it happens: it changes everyone's phone.
