@@ -2,6 +2,10 @@
 
 The working file is always `Home Bar.html` in the folder above. Before each change the previous version is copied here as `Home Bar v{N} {date} {note}.html`, so each archived file is the final state of that version. Those archived copies stay on the owner's PC and are not in the Git repository, because versions up to v18 carry a personal starting list; from v19 the Git history holds every version.
 
+## v34, 2026-12-30: Bulk notes spare the small quotas
+- "Get notes for everything in stock" now uses only the best free model allowing more than 20 requests a day (Gemini 3.5 Flash Lite, 500 a day, then 3.1 Flash Lite), so your usual model keeps its 20 a day for ideas, recipes, questions and photos. When both are busy it pauses and tries again, as before. The Bar tab says which model it uses. A single bottle's notes still use your usual model.
+- A model that has used its free requests for the day is now skipped until the free quota resets (midnight Pacific time, about 8 am in Ireland), instead of being tried again every 5 minutes. A per-minute limit still waits 5 minutes. The note under a stand-in answer says which it was.
+
 ## v33, 2026-12-30: Pick the Gemini model from a list
 - Settings: the model is now a dropdown instead of a typed name. It lists the models Google offers your key that can write text; speech, image, embedding and live models are left out, as the app cannot use them.
 - Free tier models come first, each with its free requests per day, then "Other models (may need billing)".
