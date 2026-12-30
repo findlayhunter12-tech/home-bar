@@ -10,6 +10,7 @@ The working file is always `Home Bar.html` in the folder above. Before each chan
 - When a recipe with a drawn picture is edited or regenerated, it offers Redraw picture or Keep picture. Picking a picture by hand still works: in Picture the drawn picture is the first tile, under the recipe's name and highlighted while in use, so you can switch to a built-in cocktail and back.
 - The picture picker is split into sections: Cocktails and Glassware for recipes; Bar, Glassware and Equipment for categories and kit.
 - Drawn pictures are kept in backups and checked on restore.
+- Bar tab: "+ Add" next to Edit at the top jumps to Add an item and puts the cursor in the name box, so you no longer scroll past the whole list.
 
 ## v35, 2026-12-30: Notes for every item
 - Settings, Notes for every item: "Get notes for every item without notes" fetches tasting notes for everything on the Bar list that has none yet, in stock or not, so you can read up on a bottle before deciding to buy it. It works like the Bar tab's in-stock button: one item at a time on the large free allowance model, with progress and Stop.

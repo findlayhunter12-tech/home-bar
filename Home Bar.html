@@ -605,7 +605,8 @@ function stock(){
   const bar=h('div',{c:'row2'});
   const fok=i=>filter==='all'||(filter==='in'?!!i.s:filter==='out'?!i.s:filter==='af'?!!i.af:!!(i.s&&i.l));
   [['all','All'],['in','In stock'],['low','Low'],['out','Out'],['af','0%']].forEach(([f,l])=>bar.append(h('button',{c:'chip'+(filter===f?' on':''),'data-f':f,onclick:()=>{filter=f;renderList();bar.querySelectorAll('[data-f]').forEach(b=>b.classList.toggle('on',b.dataset.f===filter))}},l)));
-  bar.append(h('button',{c:'chip'+(edit?' on':''),onclick:()=>{edit=!edit;ren=null;renMsg='';render()}},edit?'Done':'Edit'));
+  bar.append(h('button',{c:'chip'+(edit?' on':''),onclick:()=>{edit=!edit;ren=null;renMsg='';render()}},edit?'Done':'Edit'),
+    h('button',{c:'chip',onclick:()=>{addH.scrollIntoView({behavior:'smooth'});nm.focus({preventScroll:true})}},'+ Add'));   // the add form is below a long list
   w.append(si,bar,list);
   function renderList(){
     const k=norm(q);const out=[];
@@ -631,7 +632,7 @@ function stock(){
   }
   renderList();
   // Add an item
-  w.append(h('h3',{},'Add an item'));
+  const addH=h('h3',{},'Add an item');w.append(addH);
   const nm=h('input',{placeholder:'Item, e.g. Mezcal',style:'flex:1 1 100%'});
   const sel=h('select',{style:'flex:1'},...cats().map(c=>h('option',{value:c},c)),h('option',{value:'__new'},'New category…'));
   const nc=h('input',{placeholder:'New category name',style:'flex:1 1 100%;display:none'});
